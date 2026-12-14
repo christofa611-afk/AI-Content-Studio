@@ -397,12 +397,21 @@ class WildlifePhotoPostTests(unittest.TestCase):
             self.assertEqual(validate_educational_photo_posts([self._post(), self._post("002")], [photo, photo2]), [])
 
     def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
+        import os
         import tempfile
+        from PIL import Image
+
         with tempfile.TemporaryDirectory() as root:
-            photo = self._photo("../outside/lion.jpg", width=999)
-            errors = validate_photo_records([photo], root)
-            self.assertTrue(any("relative path" in error for error in errors))
-            self.assertTrue(any("dimensions" in error.lower() for error in errors))
+            traversal_photo = self._photo("../outside/lion.jpg", width=999)
+            traversal_errors = validate_photo_records([traversal_photo], root)
+            self.assertTrue(any("relative path" in error for error in traversal_errors))
+
+            os.makedirs(os.path.join(root, "approved_media"))
+            low_resolution_path = os.path.join(root, "approved_media", "small.jpg")
+            Image.new("RGB", (999, 1200)).save(low_resolution_path, format="JPEG")
+            low_resolution_photo = self._photo("approved_media/small.jpg", width=999)
+            dimension_errors = validate_photo_records([low_resolution_photo], root)
+            self.assertTrue(any("high-resolution standard" in error.lower() for error in dimension_errors))
 
     def test_rejects_photo_post_without_five_beats_or_human_review(self):
         photo = self._photo("approved_media/lion.jpg")
