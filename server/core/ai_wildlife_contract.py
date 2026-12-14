@@ -11,6 +11,8 @@ from typing import Any
 from server.core.wildlife_evidence import validate_signed_claim_review
 
 
+AI_RECONSTRUCTION_DISCLOSURE = "AI-generated visual reconstruction"
+
 REQUIRED_BEATS = (
     "BEAT 1: The Cold-Open Clash & Biological Paradox",
     "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
@@ -60,8 +62,11 @@ def _validate_ai_asset(asset: Any, label: str, errors: list[str]) -> None:
         return
     if asset.get("visual_origin") != "ai_generated":
         errors.append(f"{label}: visual_origin must be ai_generated.")
-    if not _nonempty(asset.get("ai_disclosure")):
-        errors.append(f"{label}: explicit AI-generated visual disclosure is required.")
+    disclosure = asset.get("ai_disclosure")
+    if not _nonempty(disclosure) or AI_RECONSTRUCTION_DISCLOSURE not in disclosure:
+        errors.append(
+            f"{label}: exact case-sensitive AI reconstruction disclosure is required."
+        )
     if asset.get("human_reviewed") is not True:
         errors.append(f"{label}: human visual/species/behaviour review is required.")
     if asset.get("approval_status") != "APPROVAL_REQUIRED":

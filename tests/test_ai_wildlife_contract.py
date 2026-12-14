@@ -128,6 +128,12 @@ class AIWildlifeContractTests(unittest.TestCase):
         self.assertTrue(any("AI-generated visual disclosure" in e for e in errors))
         self.assertTrue(any("human visual/species/behaviour review" in e for e in errors))
 
+    def test_rejects_missing_or_altered_case_reconstruction_disclosure(self):
+        batch = valid_batch()
+        batch["daily_reels"][0]["ai_disclosure"] = "ai-generated visual reconstruction"
+        errors = validate_ai_wildlife_batch(batch)
+        self.assertTrue(any("exact case-sensitive AI reconstruction disclosure" in e for e in errors))
+
     def test_rejects_unsourced_claim(self):
         batch = valid_batch()
         batch["weekly_documentary"]["claims"][0]["evidence_url"] = "not-a-url"
