@@ -32,9 +32,91 @@ class WildlifePreflightTests(unittest.TestCase):
         with patch("subprocess.run", return_value=SimpleNamespace(stdout=json.dumps(payload))) as run:
             actual = probe_video_file("approved_media/test.mp4")
         self.assertEqual(actual, {
-            "duration_seconds": 12.5, "width": 1920, "height": 1080
+            "duration_seconds": 12.5, "width": 1920, "height": 1080, "has_audio": True
         })
         self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_documentary_assembler_uses_only_selected_hash_verified_clips_and_exact_480_seconds(self):
+        import hashlib
+        import json
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as root:
+            source = os.path.join(root, "approved.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"mocked approved media")
+            digest = hashlib.sha256(b"mocked approved media").hexdigest()
+            package_path = os.path.join(root, "documentary_package.json")
+            output_path = os.path.join(root, "documentary_video.mp4")
+            package = {
+                "documentaries": [{
+                    "documentary_id": "doc-test", "target_duration_seconds": 480,
+                    "aspect_ratio": "16:9", "human_reviewed": True, "rights_reviewed": True,
+                    "manifest_sha256": "manifest-digest", "script_sha256": "script-digest",
+                    "footage": [{
+                        "asset_id": "selected-clip", "local_path": "approved.mp4",
+                        "sha256": digest, "duration_seconds": 480,
+                        "width": 1920, "height": 1080,
+                    }],
+                }],
+            }
+            with open(package_path, "w", encoding="utf-8") as handle:
+                json.dump(package, handle)
+            def fake_ffmpeg(*args, **kwargs):
+                command = args[0]
+                target = command[-1]
+                if target.endswith("documentary_video.mp4"):
+                    with open(target, "wb") as handle:
+                        handle.write(b"assembled video fixture")
+            with patch("server.core.wildlife_preflight.validate_video_file", return_value={
+                "duration_seconds": 480.0, "width": 1920, "height": 1080, "has_audio": True
+            }), patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 480.0, "width": 1920, "height": 1080, "has_audio": False
+            }), patch("server.core.wildlife_preflight.subprocess.run", side_effect=fake_ffmpeg) as run:
+                receipt_path = assemble_wildlife_documentary_video(package_path, root, output_path)
+            with open(receipt_path, "r", encoding="utf-8") as handle:
+                receipt = json.load(handle)
+            self.assertEqual(receipt["actual_duration_seconds"], 480.0)
+            self.assertEqual(receipt["width"], 1920)
+            self.assertEqual(receipt["height"], 1080)
+            self.assertFalse(receipt["narration_muxed"])
+            self.assertEqual([item["asset_id"] for item in receipt["approved_assets"]], ["selected-clip"])
+            self.assertEqual(len(run.call_args_list), 2)
+            self.assertIn("-t", run.call_args_list[-1].args[0])
+            self.assertEqual(run.call_args_list[-1].args[0][run.call_args_list[-1].args[0].index("-t") + 1], "480")
+
+    def test_documentary_assembler_rejects_less_than_eight_minutes_of_actual_footage(self):
+        import hashlib
+        import json
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as root:
+            source = os.path.join(root, "approved.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"mocked approved media")
+            digest = hashlib.sha256(b"mocked approved media").hexdigest()
+            package_path = os.path.join(root, "documentary_package.json")
+            package = {"documentaries": [{
+                "documentary_id": "short-doc", "target_duration_seconds": 480,
+                "aspect_ratio": "16:9", "human_reviewed": True, "rights_reviewed": True,
+                "footage": [{
+                    "asset_id": "short-clip", "local_path": "approved.mp4",
+                    "sha256": digest, "duration_seconds": 479,
+                    "width": 1920, "height": 1080,
+                }],
+            }]}
+            with open(package_path, "w", encoding="utf-8") as handle:
+                json.dump(package, handle)
+            with patch("server.core.wildlife_preflight.validate_video_file", return_value={
+                "duration_seconds": 479.0, "width": 1920, "height": 1080, "has_audio": False
+            }), patch("server.core.wildlife_preflight.subprocess.run") as run:
+                with self.assertRaisesRegex(ValueError, "480 seconds are required"):
+                    assemble_wildlife_documentary_video(package_path, root, os.path.join(root, "out.mp4"))
+            run.assert_not_called()
 
     def test_ffprobe_rejects_media_without_video_stream(self):
         import json
