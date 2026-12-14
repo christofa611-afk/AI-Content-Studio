@@ -292,6 +292,8 @@ def validate_photo_records(records: Iterable[Dict[str, Any]], project_root: str)
                 actual_width, actual_height = image.size
                 if actual_width <= 0 or actual_height <= 0:
                     errors.append(f"{label}: image dimensions are invalid.")
+                if min(actual_width, actual_height) < 1000 or max(actual_width, actual_height) < 1600 or actual_width * actual_height < 2000000:
+                    errors.append(f"{label}: original photograph is below the minimum high-resolution standard (1000 px short edge, 1600 px long edge, 2 megapixels).")
                 if record.get("width") is not None and int(record["width"]) != actual_width:
                     errors.append(f"{label}: image width differs from the manifest.")
                 if record.get("height") is not None and int(record["height"]) != actual_height:
@@ -525,6 +527,14 @@ def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[D
     return errors
 
 
+def _stream_sha256(path: str) -> str:
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
     """Create a rights/evidence-traceable, approval-only package for two daily 15-second Reels."""
     import hashlib
@@ -559,7 +569,7 @@ def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
             selected_assets.append({
                 "asset_id": asset_id,
                 "local_path": asset["local_path"],
-                "sha256": hashlib.sha256(Path(media_path).read_bytes()).hexdigest(),
+                "sha256": _stream_sha256(media_path),
                 "source_url": asset["source_url"],
                 "provider": asset["provider"],
                 "source_id": asset["source_id"],
