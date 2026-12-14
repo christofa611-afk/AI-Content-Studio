@@ -76,6 +76,7 @@ def load_config(masked: bool = False):
         "LOCAL_FIRST_MODE": False,
         "WILDLIFE_PRODUCTION_MODE": True,
         "WILDLIFE_VIDEO_LENGTH": "3-3.5-minute",
+        "GENERATE_WILDLIFE_PHOTO_POSTS": False,
         "ENABLE_LLM_CACHE": True,
         "API_BUDGET_CAP_USD": "",
         "WAVESPEED_API_KEY": "",
