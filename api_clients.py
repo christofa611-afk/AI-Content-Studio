@@ -353,7 +353,7 @@ You MUST use this exact five-beat structure, in this order, for every production
 Beat 1 opens with a documented moment and a sourced biological paradox, then asks a question answerable from the documented outcome.
 Beat 2 explains a sourced anatomical, sensory, tactical, or ecological mechanism.
 Beat 3 introduces only a documented counter-move or ecological complication.
-Beat 4 gives the documented resolution. Never invent or conceal facts to simulate suspense.
+Beat 4 gives the documented resolution. Where the documented sequence permits, place the answer to Beat 1's question in the final 15–20 seconds of Beat 4 (after the 90% point); delay only the explanation, never distort, conceal, or invent evidence. Never invent suspense.
 Beat 5 ends with an evidence-grounded teaser for another predator/prey interaction in the SAME African ecosystem. No generic like/follow outro.
 For the 3–3.5-minute format, use these reference beat timings: Beat 1 0:00–0:15; Beat 2 0:15–1:30; Beat 3 1:30–2:30; Beat 4 2:30–3:15; Beat 5 final 10 seconds (approximately 3:15–3:25).
 For the 8-minute format, preserve the same five-beat order, keep Beat 1 within the opening 15 seconds, expand the tactical and escalation evidence, resolve the encounter by approximately 7:50, and reserve the final 10 seconds for Beat 5.
