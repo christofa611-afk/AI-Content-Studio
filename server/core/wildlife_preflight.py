@@ -651,6 +651,7 @@ def probe_video_file(path: str) -> Dict[str, Any]:
         "duration_seconds": duration,
         "width": int(stream["width"]),
         "height": int(stream["height"]),
+        "has_audio": any(item.get("codec_type") == "audio" for item in payload.get("streams", [])),
     }
 
 
