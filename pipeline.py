@@ -785,6 +785,26 @@ class Pipeline:
                     if sha256_file(approved_path) != approved_asset.get("sha256"):
                         raise RuntimeError(f"Final wildlife render blocked: approved clip changed: {approved_asset['asset_id']}.")
 
+            if (
+                "Create Final Video" in steps_to_run
+                and self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+                and os.path.isfile(final_video_file)
+            ):
+                raise RuntimeError(
+                    "Wildlife final render blocked: refusing to reuse or overwrite an existing MP4. "
+                    "Move the previous output outside this project folder before requesting a fresh render."
+                )
+
+            if (
+                "Create Final Video" in steps_to_run
+                and self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+            ):
+                narration_duration = self._get_audio_length(final_audio)
+                if not 478.0 <= narration_duration <= 480.0:
+                    raise RuntimeError(
+                        f"Wildlife narration must be 478–480 seconds before final mux; found {narration_duration:.3f} seconds."
+                    )
+
             if "Create Final Video" in steps_to_run and os.path.exists(final_video_file):
                 # If captions are enabled, force re-assembly so they get baked into the video
                 if need_captions and os.path.exists(captions_file):
