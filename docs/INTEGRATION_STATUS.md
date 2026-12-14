@@ -26,16 +26,16 @@ The Google Drive ChatGPT connector is disabled by administrator policy in this e
 
 ## 4. Buffer / Facebook
 
-**Status: PARTIALLY VERIFIED; repository automation NOT IMPLEMENTED.**
+**Status: Buffer account verified; repository integration NOT IMPLEMENTED.**
 
 Verified through the connected Buffer account:
 - The organization has a Free plan and a limit of 10 scheduled posts per channel.
 - The Nature Frontiers SA Facebook Page is connected and not disconnected.
 - The current queue schedule has three daily slots, not the five daily content items required by this brief.
-- Buffer's API is available on the Free plan and supports Facebook post creation; media publishing and the precise Facebook post/reel fields must be tested with approved assets.
+- Buffer's API is available on the Free plan and supports Facebook post creation. The repository's direct social OAuth/publishing endpoints have now been removed; its UI is Facebook/Buffer-only and remains scheduling-disabled until a server-side Buffer integration is implemented and tested with approved assets.
 - Buffer is the only permitted scheduler. No posts were created, scheduled, or published in this checkpoint.
 
-The cadence requires five daily items plus one weekly documentary (36 content items per seven-day cycle). A rolling queue is required because the connected Free plan permits only 10 scheduled posts at a time. The existing schedule must be revised only after the user approves the times. No queue changes were made.
+The cadence requires five daily items plus one weekly documentary (36 content items per seven-day cycle). A rolling queue is required because the connected Free plan permits only 10 scheduled posts at a time. The existing schedule must be revised only after the user approves the times. No queue changes were made. The Buffer account connected to ChatGPT is not the same as a Buffer API credential installed in this repository's server.
 
 ## 5. Real content production
 
