@@ -42,6 +42,7 @@ from server.core.wildlife_preflight import (
     validate_footage_records,
     validate_script_text,
     prepare_educational_photo_posts,
+    render_educational_photo_graphics,
 )
 
 # --- Constants for Pipeline Flow ---
@@ -453,6 +454,8 @@ class Pipeline:
                 if self.config.get("GENERATE_WILDLIFE_PHOTO_POSTS", False) or os.path.isfile(photo_manifest):
                     photo_package_path = prepare_educational_photo_posts(photo_manifest, output_dir)
                     logging.info("Validated educational photo post package: %s", photo_package_path)
+                    photo_graphics_receipt = render_educational_photo_graphics(photo_package_path, output_dir)
+                    logging.info("Rendered approval-only real-photo educational graphics: %s", photo_graphics_receipt)
 
             if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
                 if self.config.get("GENERATE_THUMBNAIL", False):
