@@ -61,6 +61,26 @@ class WildlifePreflightTests(unittest.TestCase):
         self.assertTrue(any("rights_license" in item for item in errors))
         self.assertTrue(any("rights_holder" in item for item in errors))
 
+    def test_rejects_nonfinite_duration_and_noninteger_video_dimensions(self):
+        record = {
+            "asset_id": "clip-invalid", "provider": "Rights holder",
+            "source_id": "source-invalid", "source_url": "https://example.org/clip",
+            "species_scientific_name": "Panthera leo", "habitat": "African savanna",
+            "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
+            "rights_holder": "Rights holder", "attribution": "Rights holder",
+            "duration_seconds": float("nan"), "width": 1920.5, "height": 1080,
+            "local_path": "approved_media/clip.mp4",
+        }
+        errors = validate_footage_records([record])
+        self.assertTrue(any("finite number" in item for item in errors))
+        self.assertTrue(any("'width' must be a positive integer" in item for item in errors))
+
+    def test_rejects_non_object_footage_record(self):
+        self.assertTrue(any(
+            "must be an object" in item
+            for item in validate_footage_records([None])
+        ))
+
     def test_rejects_duplicate_source(self):
         base = {
             "provider": "Pexels", "source_url": "https://example.org/clip",
