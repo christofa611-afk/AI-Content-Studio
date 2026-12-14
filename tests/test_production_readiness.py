@@ -50,20 +50,20 @@ def test_wavespeed_key_synchronization(tmp_path):
     assert saved["WAVESPEED_AI_KEY"] == "ws_live_secret_987654"
 
 def test_publish_and_social_path_traversal_blocked():
-    """Verifies /api/publish/youtube and /api/social/export-bundle block paths outside workspace."""
+    """Verifies retired non-Facebook publishing and export endpoints are unavailable."""
     res1 = client.post("/api/publish/youtube", json={
         "video_path": "config.json",
         "title": "Test",
         "description": "Desc",
         "tags": "tag"
     })
-    assert res1.status_code == 403
+    assert res1.status_code == 404
 
     res2 = client.post("/api/social/export-bundle", json={
         "video_path": "../secret.mp4",
         "title": "Test"
     })
-    assert res2.status_code == 403
+    assert res2.status_code == 404
 
 def test_explainer_local_file_path_traversal_blocked():
     """Verifies ExplainerEngine blocks copying local files outside workspace."""
