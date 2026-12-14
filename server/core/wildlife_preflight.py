@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
+
+from server.core.wildlife_evidence import validate_signed_claim_review
 import subprocess
 
 REQUIRED_FOOTAGE_FIELDS = (
@@ -114,6 +116,7 @@ def validate_claim_records(records: Iterable[Dict[str, Any]]) -> List[str]:
             errors.append(f"{label}: 'evidence_url' must be an http(s) URL.")
         if record.get("supports_claim") is not True:
             errors.append(f"{label}: source support has not been explicitly confirmed.")
+        errors.extend(validate_signed_claim_review(record))
         claim_id = record.get("claim_id")
         if claim_id:
             if claim_id in seen_ids:

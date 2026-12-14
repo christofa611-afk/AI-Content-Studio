@@ -1,23 +1,41 @@
+import os
 import unittest
+from unittest.mock import patch
+
+from server.core.wildlife_evidence import create_review_signature
 
 from server.core.ai_wildlife_contract import REQUIRED_BEATS, validate_ai_wildlife_batch
 
 
 def asset(label):
+    claim = {
+        "claim_id": f"claim-{label}",
+        "claim_text": "Example claim supported by the cited source.",
+        "source_title": "Example peer-reviewed field study",
+        "evidence_url": "https://example.org/study",
+        "source_class": "peer_reviewed",
+        "source_excerpt": "The study reports the stated biological observation.",
+        "accessed_date": "2026-12-15",
+        "supports_claim": True,
+        "human_source_reviewed": True,
+    }
+    reviewer_id = "test-reviewer"
+    reviewed_at = "2026-12-15T10:00:00+00:00"
+    claim["review_record"] = {
+        "reviewer_id": reviewer_id,
+        "reviewed_at": reviewed_at,
+        "signature": create_review_signature(
+            claim, reviewer_id, reviewed_at, "test-only-wildlife-hmac-key-32-bytes-min"
+        ),
+    }
     return {
         "visual_origin": "ai_generated",
+
         "ai_disclosure": "AI-generated visual reconstruction; narration describes verified animal biology.",
         "human_reviewed": True,
         "approval_status": "APPROVAL_REQUIRED",
-        "claims": [{
-            "claim_id": f"claim-{label}",
-            "claim_text": "Example claim supported by the cited source.",
-            "source_title": "Example peer-reviewed field study",
-            "evidence_url": "https://example.org/study",
-            "human_source_reviewed": True,
-        }],
+        "claims": [claim],
     }
-
 
 def beats():
     return [{
@@ -71,6 +89,14 @@ def valid_batch():
 
 
 class AIWildlifeContractTests(unittest.TestCase):
+    def setUp(self):
+        self._env = patch.dict(
+            os.environ,
+            {"WILDLIFE_EVIDENCE_HMAC_KEY": "test-only-wildlife-hmac-key-32-bytes-min"},
+        )
+        self._env.start()
+        self.addCleanup(self._env.stop)
+
     def test_valid_batch_matches_exact_cadence_and_review_policy(self):
         self.assertEqual(validate_ai_wildlife_batch(valid_batch()), [])
 

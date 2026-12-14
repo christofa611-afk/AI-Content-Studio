@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from server.core.wildlife_evidence import validate_signed_claim_review
+
 
 REQUIRED_BEATS = (
     "BEAT 1: The Cold-Open Clash & Biological Paradox",
@@ -44,6 +46,7 @@ def _valid_evidence(claims: Any, label: str, errors: list[str]) -> None:
                 errors.append(f"{label}: {prefix} evidence_url must be HTTP(S).")
         if claim.get("human_source_reviewed") is not True:
             errors.append(f"{label}: {prefix} has not passed human source review.")
+        errors.extend(validate_signed_claim_review(claim))
         claim_id = claim.get("claim_id")
         if _nonempty(claim_id):
             if claim_id in seen:
