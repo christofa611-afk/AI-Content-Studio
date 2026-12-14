@@ -753,6 +753,7 @@ Facebook Title/Hook Options
                     "script_sha256": "abc123",
                     "rendering_status": "NOT_RENDERED",
                     "footage": [{"asset_id": "clip-1"}],
+                    "timeline": [{"start_seconds": 0, "duration_seconds": 480, "asset_id": "clip-1", "source_in_seconds": 0}],
                     "claims": [],
                 }]}, handle)
             queue_path = write_wildlife_approval_queue(root, None, None, package_path)
@@ -764,6 +765,7 @@ Facebook Title/Hook Options
             self.assertEqual(entry["script_path"], "podcast_script.txt")
             self.assertEqual(entry["target_duration_seconds"], 480)
             self.assertEqual(entry["publishing_status"], "APPROVAL_REQUIRED")
+            self.assertEqual(entry["timeline_segments"][0]["asset_id"], "clip-1")
             self.assertFalse(queue["publishing_performed"])
 
 
