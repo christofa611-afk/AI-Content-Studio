@@ -204,7 +204,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
             self.assertIn("https://example.org/study", package["posts"][0]["facebook_caption"])
             self.assertFalse(os.path.exists(os.path.join(root, "photo_graphics")))
 
-    def test_reel_validator_requires_two_15_second_reels(self):
+    def test_reel_validator_requires_three_15_second_reels(self):
         labels = (
             "BEAT 1: The Cold-Open Clash & Biological Paradox",
             "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
@@ -218,7 +218,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
                   "on_screen_text": ["REAL BIOLOGY"]} for label, line in zip(labels, lines)]
         footage = [{"asset_id": "clip-1"}, {"asset_id": "clip-2"}]
         reels = []
-        for i in (1, 2):
+        for i in (1, 2, 3):
             reels.append({"reel_id": f"R{i}", "target_duration_seconds": 15, "human_reviewed": True,
                 "unsaturated_angle": "A", "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
                 "selected_hook": "Hook one", "beats": beats, "footage_asset_ids": [f"clip-{i}"],
@@ -226,12 +226,12 @@ class WildlifePhotoPostTests(unittest.TestCase):
                     "source_title": "Field study", "evidence_url": "https://example.org/study", "supports_claim": True}],
                 "facebook_caption": "Hook one caption"})
         self.assertEqual(validate_wildlife_reels(reels, footage), [])
-        self.assertTrue(validate_wildlife_reels(reels[:1], footage))
+        self.assertTrue(validate_wildlife_reels(reels[:2], footage))
         import json, os, tempfile
         full_footage = []
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "approved_media"))
-            for i in (1, 2):
+            for i in (1, 2, 3):
                 clip_path = os.path.join(root, f"approved_media/clip-{i}.mp4")
                 with open(clip_path, "wb") as handle: handle.write(b"test-media-bytes")
                 full_footage.append({"asset_id": f"clip-{i}", "provider": "Rights holder",
@@ -246,7 +246,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
                 json.dump({"footage": full_footage, "reels": reels}, handle)
             output = prepare_wildlife_reel_package(manifest, root)
             with open(output, "r", encoding="utf-8") as handle: package = json.load(handle)
-            self.assertEqual(len(package["reels"]), 2)
+            self.assertEqual(len(package["reels"]), 3)
             self.assertEqual(package["reels"][0]["aspect_ratio"], "9:16")
             self.assertEqual(package["reels"][0]["rendering_status"], "NOT_RENDERED")
             self.assertEqual(package["publishing_status"], "APPROVAL_REQUIRED")
