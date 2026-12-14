@@ -217,7 +217,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
                  "Field evidence explains whether the predator succeeds.", "Next, another African savanna survival challenge awaits.")
         beats = [{"label": label, "spoken_narration": line, "visual_cues": ["approved footage"],
                   "on_screen_text": ["REAL BIOLOGY"]} for label, line in zip(labels, lines)]
-        footage = [{"asset_id": "clip-1"}, {"asset_id": "clip-2"}]
+        footage = [{"asset_id": "clip-1"}, {"asset_id": "clip-2"}, {"asset_id": "clip-3"}]
         reels = []
         for i in (1, 2, 3):
             reels.append({"reel_id": f"R{i}", "target_duration_seconds": 15, "human_reviewed": True,
