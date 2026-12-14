@@ -188,20 +188,16 @@ class BufferFacebookClient:
         approval_reference: str,
         drive_file_id: str,
     ) -> dict[str, Any]:
-        """Schedule only after explicit approval and verified Drive master archive."""
-        if not approval_reference.strip():
-            raise BufferIntegrationError("A human approval reference is required.")
-        if not drive_file_id.strip():
-            raise BufferIntegrationError("A verified Google Drive file ID is required before scheduling.")
-        try:
-            parsed = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
-        except ValueError as exc:
-            raise BufferIntegrationError("due_at must be an ISO-8601 timestamp with timezone.") from exc
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise BufferIntegrationError("due_at must include a timezone offset.")
-        if parsed <= datetime.now(parsed.tzinfo):
-            raise BufferIntegrationError("due_at must be in the future.")
-        return self._create_post(text, asset_id, media_type, post_type, ai_disclosure, False, parsed.isoformat())
+        """Fail closed until approval and Drive archive evidence can be independently verified.
+
+        Non-empty strings are not proof of a human approval or a real archived
+        master. This client has no trusted approval store or Drive verifier yet,
+        so it must not create a scheduled Buffer post.
+        """
+        raise BufferIntegrationError(
+            "Buffer scheduling is disabled until a trusted human-approval record "
+            "and independently verified Google Drive archive receipt are integrated."
+        )
 
     def _create_post(
         self,
