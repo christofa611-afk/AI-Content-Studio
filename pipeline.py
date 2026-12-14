@@ -43,6 +43,7 @@ from server.core.wildlife_preflight import (
     validate_script_text,
     prepare_educational_photo_posts,
     prepare_wildlife_reel_package,
+    prepare_wildlife_documentary_package,
     write_wildlife_approval_queue,
 )
 
@@ -453,17 +454,24 @@ class Pipeline:
             if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
                 photo_manifest = os.path.join(output_dir, "wildlife_photo_manifest.json")
                 reel_manifest = os.path.join(output_dir, "wildlife_reels_manifest.json")
+                documentary_manifest = os.path.join(output_dir, "wildlife_manifest.json")
                 photo_package_path = None
                 reel_package_path = None
+                documentary_package_path = None
                 if self.config.get("GENERATE_WILDLIFE_PHOTO_POSTS", False) or os.path.isfile(photo_manifest):
                     photo_package_path = prepare_educational_photo_posts(photo_manifest, output_dir)
                     logging.info("Validated original-photo-only educational post package: %s", photo_package_path)
                 if os.path.isfile(reel_manifest):
                     reel_package_path = prepare_wildlife_reel_package(reel_manifest, output_dir)
-                    logging.info("Validated two-Reel approval package: %s", reel_package_path)
-                if photo_package_path or reel_package_path:
+                    logging.info("Validated three-Reel approval package: %s", reel_package_path)
+                if os.path.isfile(documentary_manifest):
+                    documentary_package_path = prepare_wildlife_documentary_package(
+                        documentary_manifest, script_file, output_dir
+                    )
+                    logging.info("Validated weekly eight-minute documentary package: %s", documentary_package_path)
+                if photo_package_path or reel_package_path or documentary_package_path:
                     approval_queue_path = write_wildlife_approval_queue(
-                        output_dir, photo_package_path, reel_package_path
+                        output_dir, photo_package_path, reel_package_path, documentary_package_path
                     )
                     logging.info("Created human approval-only wildlife queue: %s", approval_queue_path)
 
