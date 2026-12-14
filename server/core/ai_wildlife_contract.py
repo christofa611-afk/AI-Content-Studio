@@ -65,12 +65,12 @@ def _validate_ai_asset(asset: Any, label: str, errors: list[str]) -> None:
     disclosure = asset.get("ai_disclosure")
     if not _nonempty(disclosure) or AI_RECONSTRUCTION_DISCLOSURE not in disclosure:
         errors.append(
-            f"{label}: exact case-sensitive AI reconstruction disclosure is required."
+            f"{label}: AI-generated visual disclosure must include the exact case-sensitive reconstruction phrase."
         )
     caption = asset.get("caption")
     if not _nonempty(caption) or AI_RECONSTRUCTION_DISCLOSURE not in caption:
         errors.append(
-            f"{label}: public caption must include the exact AI reconstruction disclosure."
+            f"{label}: public caption must include the exact case-sensitive AI reconstruction disclosure."
         )
     if asset.get("human_reviewed") is not True:
         errors.append(f"{label}: human visual/species/behaviour review is required.")
