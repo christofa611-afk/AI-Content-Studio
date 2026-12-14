@@ -63,6 +63,15 @@ PIPELINE_STEPS = [
 
 # --- Helper Functions (ported from original script) ---
 
+def sha256_file(path: str) -> str:
+    """Hash large media files incrementally without loading them into memory."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def format_timestamp(seconds: float) -> str:
     """Converts seconds (float) into MM:SS format."""
     total_seconds = int(seconds)
@@ -638,9 +647,7 @@ class Pipeline:
                             {
                                 "asset_id": asset["asset_id"],
                                 "local_path": asset["local_path"],
-                                "sha256": hashlib.sha256(
-                                    open(os.path.realpath(os.path.join(project_root, asset["local_path"])), "rb").read()
-                                ).hexdigest(),
+                                "sha256": sha256_file(os.path.realpath(os.path.join(project_root, asset["local_path"]))),
                             }
                             for asset in wildlife_package["footage"]
                         ],
@@ -787,8 +794,7 @@ class Pipeline:
                         raise RuntimeError("Final wildlife render blocked: approved asset path escapes project workspace.")
                     if not os.path.isfile(approved_path):
                         raise RuntimeError(f"Final wildlife render blocked: approved clip is missing: {approved_asset['asset_id']}.")
-                    with open(approved_path, "rb") as approved_handle:
-                        current_asset_digest = hashlib.sha256(approved_handle.read()).hexdigest()
+                    current_asset_digest = sha256_file(approved_path)
                     if current_asset_digest != approved_asset.get("sha256"):
                         raise RuntimeError(f"Final wildlife render blocked: approved clip changed: {approved_asset['asset_id']}.")
 
