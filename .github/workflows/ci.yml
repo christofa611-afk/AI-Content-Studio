@@ -1,4 +1,6 @@
 name: Release checks
+permissions:
+  contents: write
 on: [push, pull_request, workflow_dispatch]
 jobs:
   backend:
@@ -25,6 +27,16 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Apply npm's available transitive security fixes and commit lockfile
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          git -C "$GITHUB_WORKSPACE" add web/package-lock.json
+          if ! git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
+            git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
+            git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$GITHUB_WORKSPACE" commit -m "fix(deps): patch vulnerable transitive npm packages"
+            git -C "$GITHUB_WORKSPACE" push
+          fi
       - run: npm ci
       - run: npm run lint
       - run: npm run build
