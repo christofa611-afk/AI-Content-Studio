@@ -197,8 +197,7 @@ class WildlifePreflightTests(unittest.TestCase):
             "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
             "rights_holder": "Rights holder", "attribution": "Rights holder",
             "duration_seconds": float("nan"), "width": 1920.5, "height": 1080,
-            "local_path": "approved_media/clip.mp4",
-        }
+            "local_path": "approved_media/clip.mp4",        }
         errors = validate_footage_records([record])
         self.assertTrue(any("finite number" in item for item in errors))
         self.assertTrue(any("'width' must be a positive integer" in item for item in errors))
@@ -397,8 +396,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
             self.assertEqual(validate_educational_photo_posts([self._post(), self._post("002")], [photo, photo2]), [])
 
     def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as root:
+        import tempfile        with tempfile.TemporaryDirectory() as root:
             photo = self._photo("../outside/lion.jpg", width=999)
             errors = validate_photo_records([photo], root)
             self.assertTrue(any("relative path" in error for error in errors))
@@ -597,8 +595,7 @@ Facebook Title/Hook Options
             manifest = {
                 "documentary_id": "DOC-WEEKLY-001",
                 "human_reviewed": True, "rights_reviewed": True,
-                "target_duration_seconds": 480, "aspect_ratio": "16:9",
-                "footage_asset_ids": [item["asset_id"] for item in footage],
+                "target_duration_seconds": 480, "aspect_ratio": "16:9",                "footage_asset_ids": [item["asset_id"] for item in footage],
                 "footage": footage,
                 "claims": [{
                     "claim_id": "claim-1", "claim_text": "Lions have forward-facing eyes.",
@@ -696,7 +693,7 @@ Facebook Title/Hook Options
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(script))
             with patch("server.core.wildlife_preflight.probe_video_file", return_value={
-                "duration_seconds": 79.0, "width": 1920, "height": 1080
+                "duration_seconds": 78.5, "width": 1920, "height": 1080
             }):
                 with self.assertRaisesRegex(ValueError, "actual video duration differs"):
                     prepare_wildlife_documentary_package(manifest_path, script_path, root)
