@@ -75,7 +75,7 @@ def load_config(masked: bool = False):
         "ELEVENLABS_API_KEY": "",
         "LOCAL_FIRST_MODE": False,
         "WILDLIFE_PRODUCTION_MODE": True,
-        "WILDLIFE_VIDEO_LENGTH": "8-minute",
+        "WILDLIFE_VIDEO_LENGTH": "8-minute documentary",
         "WILDLIFE_DAILY_REEL_COUNT": 3,
         "WILDLIFE_DAILY_PHOTO_POST_COUNT": 2,
         "GENERATE_WILDLIFE_PHOTO_POSTS": False,
