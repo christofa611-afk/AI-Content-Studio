@@ -960,6 +960,7 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
                 entry["target_duration_seconds"] = item.get("target_duration_seconds")
                 entry["aspect_ratio"] = item.get("aspect_ratio")
                 entry["script_sha256"] = item.get("script_sha256")
+                entry["timeline_segments"] = item.get("timeline", [])
                 entry["rendering_status"] = item.get("rendering_status")
             queue_items.append(entry)
     if not queue_items:
