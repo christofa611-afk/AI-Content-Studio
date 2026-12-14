@@ -521,6 +521,26 @@ class WildlifePhotoPostTests(unittest.TestCase):
 
 
 class WildlifeDocumentaryTests(unittest.TestCase):
+    def test_documentary_script_rows_require_explicit_asset_and_source_inpoint(self):
+        script = """
+Unsaturated Angle: A
+| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
+| --- | --- | --- |
+| 00:00 | BEAT 1 [VISUAL CUE] lion [ON-SCREEN TEXT] [OPENING FACT] | A documented opening. |
+**BEAT 1: The Cold-Open Clash & Biological Paradox**
+**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
+**BEAT 3: The Escalation / Predator Counter-Move**
+**BEAT 4: The Verifiable Climax & Resolution**
+**BEAT 5: The Ecosystem Loop & Follow Hook**
+Facebook Title/Hook Options
+- Hook one
+- Hook two
+- Hook three
+"""
+        errors = validate_script_text(script, require_asset_mapping=True)
+        self.assertTrue(any("must map its visual cue to an approved [ASSET: id]" in item for item in errors))
+        self.assertTrue(any("must include a [SOURCE IN: mm:ss]" in item for item in errors))
+
     def test_weekly_documentary_package_requires_eight_minutes_and_preserves_five_beats(self):
         import json
         import os
