@@ -666,6 +666,127 @@ def validate_video_file(path: str, record: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError(f"{label}: actual video {dimension} differs from the manifest.")
     return actual
 
+def assemble_wildlife_documentary_video(
+    documentary_package_path: str, project_root: str, output_path: str
+) -> str:
+    """Assemble exactly eight minutes of selected, hash-verified wildlife footage.
+
+    Produces a silent 16:9 video track only. Narration, captions, final editorial
+    approval, and publishing remain separate pipeline stages.
+    """
+    import json
+    import os
+    import subprocess
+
+    root = os.path.realpath(project_root)
+    package_real = os.path.realpath(documentary_package_path)
+    output_real = os.path.realpath(output_path)
+    if os.path.commonpath([root, package_real]) != root:
+        raise ValueError("Documentary package must be inside the project workspace.")
+    if os.path.commonpath([root, output_real]) != root:
+        raise ValueError("Documentary output must be inside the project workspace.")
+    if not os.path.isfile(package_real):
+        raise FileNotFoundError("Validated documentary package is missing.")
+    with open(package_real, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    documentaries = payload.get("documentaries")
+    if not isinstance(documentaries, list) or len(documentaries) != 1:
+        raise ValueError("Exactly one validated documentary package is required.")
+    documentary = documentaries[0]
+    if documentary.get("target_duration_seconds") != 480 or documentary.get("aspect_ratio") != "16:9":
+        raise ValueError("Documentary assembly requires an eight-minute 16:9 package.")
+    if documentary.get("human_reviewed") is not True or documentary.get("rights_reviewed") is not True:
+        raise ValueError("Documentary assembly requires human editorial and rights review.")
+    footage = documentary.get("footage")
+    if not isinstance(footage, list) or not footage:
+        raise ValueError("Documentary package contains no selected source footage.")
+    asset_ids = [item.get("asset_id") for item in footage if isinstance(item, dict)]
+    if len(asset_ids) != len(footage) or len(asset_ids) != len(set(asset_ids)):
+        raise ValueError("Documentary package contains malformed or repeated footage assets.")
+
+    approved = []
+    actual_seconds = 0.0
+    for index, asset in enumerate(footage, start=1):
+        relative_path = asset.get("local_path")
+        if not isinstance(relative_path, str) or not relative_path.strip():
+            raise ValueError("Selected documentary footage has no local path.")
+        source_path = os.path.realpath(os.path.join(root, relative_path))
+        if os.path.commonpath([root, source_path]) != root or not os.path.isfile(source_path):
+            raise ValueError(f"Selected documentary footage is missing or outside workspace: {asset.get('asset_id')}.")
+        source_digest = _stream_sha256(source_path)
+        if source_digest != asset.get("sha256"):
+            raise ValueError(f"Selected documentary footage changed after preflight: {asset.get('asset_id')}.")
+        actual = validate_video_file(source_path, asset)
+        actual_seconds += actual["duration_seconds"]
+        normalized_path = os.path.join(root, f"wildlife_documentary_normalized_{index:03d}.mp4")
+        vf = (
+            "scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
+        )
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", source_path, "-vf", vf, "-r", "24",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-preset", "fast", "-movflags", "+faststart", normalized_path,
+            ],
+            check=True, capture_output=True,
+        )
+        approved.append({
+            "asset_id": asset["asset_id"],
+            "local_path": relative_path,
+            "sha256": source_digest,
+            "normalized_path": os.path.relpath(normalized_path, root),
+            "actual_duration_seconds": actual["duration_seconds"],
+        })
+    if actual_seconds < 480:
+        raise ValueError(
+            f"Actual selected source footage totals {actual_seconds:.3f} seconds; 480 seconds are required."
+        )
+
+    concat_path = os.path.join(root, "wildlife_documentary_concat.txt")
+    with open(concat_path, "w", encoding="utf-8") as handle:
+        for item in approved:
+            absolute_path = os.path.abspath(os.path.join(root, item["normalized_path"]))
+            if any(character in absolute_path for character in ("'", "\n", "\r", "\\")):
+                raise ValueError("Normalized footage path contains unsupported concat-manifest characters.")
+            handle.write(f"file '{absolute_path}'\n")
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_path,
+            "-t", "480", "-r", "24", "-an", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", "-preset", "fast", "-movflags", "+faststart",
+            output_real,
+        ],
+        check=True, capture_output=True,
+    )
+    final_media = probe_video_file(output_real)
+    if abs(final_media["duration_seconds"] - 480.0) > 0.5:
+        raise ValueError(
+            f"Assembled documentary video is {final_media['duration_seconds']:.3f} seconds; exactly 480 seconds are required."
+        )
+    if final_media["width"] != 1920 or final_media["height"] != 1080:
+        raise ValueError("Assembled documentary video is not 1920x1080.")
+    receipt = {
+        "documentary_id": documentary.get("documentary_id"),
+        "package_sha256": _stream_sha256(package_real),
+        "manifest_sha256": documentary.get("manifest_sha256"),
+        "script_sha256": documentary.get("script_sha256"),
+        "approved_assets": approved,
+        "assembled_video_path": os.path.relpath(output_real, root),
+        "assembled_video_sha256": _stream_sha256(output_real),
+        "actual_duration_seconds": final_media["duration_seconds"],
+        "width": final_media["width"],
+        "height": final_media["height"],
+        "frame_rate": "24",
+        "narration_muxed": False,
+        "rendering_status": "VIDEO_TRACK_READY_FOR_NARRATION",
+        "publishing_status": "APPROVAL_REQUIRED",
+    }
+    receipt_path = os.path.join(root, "wildlife_assembly_receipt.json")
+    with open(receipt_path, "w", encoding="utf-8") as handle:
+        json.dump(receipt, handle, indent=2, ensure_ascii=False)
+    return receipt_path
+
 def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
     """Create a rights/evidence-traceable, approval-only package for three daily 15-second Reels."""
     import hashlib
