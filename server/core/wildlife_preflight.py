@@ -746,6 +746,7 @@ def assemble_wildlife_documentary_video(
         })
 
     expected_start = 0.0
+    source_ranges_by_asset = {}
     concat_path = os.path.join(root, "wildlife_documentary_concat.txt")
     segment_records = []
     with open(concat_path, "w", encoding="utf-8") as concat_handle:
@@ -765,6 +766,12 @@ def assemble_wildlife_documentary_video(
             actual = actual_by_id[asset_id]
             if source_in_seconds + duration_seconds > actual["duration_seconds"] + 0.001:
                 raise ValueError(f"Documentary timeline segment {index} exceeds source clip '{asset_id}'.")
+            source_ranges = source_ranges_by_asset.setdefault(asset_id, [])
+            source_end = source_in_seconds + duration_seconds
+            if any(source_in_seconds < previous_end and source_end > previous_start
+                   for previous_start, previous_end in source_ranges):
+                raise ValueError(f"Documentary timeline repeats overlapping source footage from '{asset_id}'.")
+            source_ranges.append((source_in_seconds, source_end))
             source_path = assets_by_id[asset_id]["source_path"]
             segment_path = os.path.join(root, f"wildlife_documentary_segment_{index:03d}.mp4")
             vf = (
@@ -1106,6 +1113,17 @@ def prepare_wildlife_documentary_package(
         errors.append("Documentary footage mapping must begin at 00:00.")
     if timeline and timeline[-1]["start_seconds"] + timeline[-1]["duration_seconds"] != 480:
         errors.append("Documentary footage mapping must end at exactly 08:00.")
+    source_ranges_by_asset = {}
+    for item in timeline:
+        source_start = item["source_in_seconds"]
+        source_end = source_start + item["duration_seconds"]
+        ranges = source_ranges_by_asset.setdefault(item["asset_id"], [])
+        if any(source_start < previous_end and source_end > previous_start
+               for previous_start, previous_end in ranges):
+            errors.append(
+                f"Documentary timeline reuses overlapping source footage from '{item['asset_id']}'."
+            )
+        ranges.append((source_start, source_end))
     if set(item["asset_id"] for item in timeline) != set(footage_ids):
         errors.append("Every selected footage_asset_id must be mapped to at least one timed visual row, with no unused clips.")
 
