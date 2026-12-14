@@ -816,7 +816,10 @@ class Pipeline:
             if "Create Final Video" in steps_to_run and not os.path.exists(final_video_file):
                 self.update_status(10, "⏳", 0.2)
                 aspect = self.config.get("VIDEO_ASPECT_RATIO", "16:9")
-                if self.config.get("WILDLIFE_PRODUCTION_MODE", False) and aspect != "16:9":
+                if (
+                    self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+                    and aspect not in ("16:9", "16:9 (Horizontal)")
+                ):
                     raise RuntimeError("Wildlife documentary output must remain 16:9; vertical/square output is not permitted.")
                 if aspect == "9:16": output_size = "1080x1920"
                 elif aspect == "1:1": output_size = "1080x1080"
