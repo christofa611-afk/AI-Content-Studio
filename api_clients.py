@@ -355,6 +355,9 @@ Beat 2 explains a sourced anatomical, sensory, tactical, or ecological mechanism
 Beat 3 introduces only a documented counter-move or ecological complication.
 Beat 4 gives the documented resolution. Never invent or conceal facts to simulate suspense.
 Beat 5 ends with an evidence-grounded teaser for another predator/prey interaction in the SAME African ecosystem. No generic like/follow outro.
+For the 3–3.5-minute format, use these reference beat timings: Beat 1 0:00–0:15; Beat 2 0:15–1:30; Beat 3 1:30–2:30; Beat 4 2:30–3:15; Beat 5 final 10 seconds (approximately 3:15–3:25).
+For the 8-minute format, preserve the same five-beat order, keep Beat 1 within the opening 15 seconds, expand the tactical and escalation evidence, resolve the encounter by approximately 7:50, and reserve the final 10 seconds for Beat 5.
+For a 15-second Reel, compress all five beats into the available runtime; do not apply the long-form timestamps or word counts.
 Use a three-column Markdown table with exactly these columns:
 | Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
 For narrated video, add a specific [VISUAL CUE] after every 1–2 spoken sentences and plan a shot change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each 2–4 words, and only use sourced numbers/labels.
