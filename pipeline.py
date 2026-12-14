@@ -41,6 +41,7 @@ from server.core.wildlife_preflight import (
     validate_claim_records,
     validate_footage_records,
     validate_script_text,
+    prepare_educational_photo_posts,
 )
 
 # --- Constants for Pipeline Flow ---
@@ -446,6 +447,12 @@ class Pipeline:
                 script_errors = validate_script_text(script)
                 if script_errors:
                     raise ValueError("Wildlife script preflight failed: " + " | ".join(script_errors))
+
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                photo_manifest = os.path.join(output_dir, "wildlife_photo_manifest.json")
+                if self.config.get("GENERATE_WILDLIFE_PHOTO_POSTS", False) or os.path.isfile(photo_manifest):
+                    photo_package_path = prepare_educational_photo_posts(photo_manifest, output_dir)
+                    logging.info("Validated educational photo post package: %s", photo_package_path)
 
             if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
                 if self.config.get("GENERATE_THUMBNAIL", False):
