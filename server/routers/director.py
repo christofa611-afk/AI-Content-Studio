@@ -6,17 +6,10 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 
 from server.core.queue import create_job, submit_to_queue, update_job, manager, current_job_id
-from server.core.director_engine import run_director_pipeline
 from server.core.orchestrator import AutonomousStudioOrchestrator
 from server.core.agent_system import TrendDiscoveryAgent
 
 router = APIRouter()
-
-class DirectorRequest(BaseModel):
-    url: str
-    remove_silence: bool = True
-    add_punch_ins: bool = True
-    add_sfx: bool = True
 
 class AutonomousPlanRequest(BaseModel):
     topic: str
@@ -28,29 +21,6 @@ class AutonomousPlanRequest(BaseModel):
 class RenderPlanRequest(BaseModel):
     job_id: str
     scenes: Optional[List[Dict[str, Any]]] = None
-
-def run_director_task(job_id: str, req: DirectorRequest):
-    current_job_id.set(job_id)
-    def update_callback(j_id, step, progress, result=None, error=None):
-        status = "processing"
-        if error: status = "failed"
-        elif progress >= 1.0: status = "completed"
-        update_job(j_id, status=status, progress=progress, step=step, result=result, error=error)
-        manager.broadcast(j_id, {"type": "log", "data": step, "message": step, "progress": progress})
-
-    try:
-        run_director_pipeline(
-            req.url, 
-            job_id, 
-            update_callback,
-            remove_silence=req.remove_silence,
-            add_punch_ins=req.add_punch_ins,
-            add_sfx=req.add_sfx
-        )
-    except Exception as e:
-        traceback.print_exc()
-        update_job(job_id, status="failed", error=str(e))
-        manager.broadcast(job_id, {"type": "log", "data": f"Error: {str(e)}", "message": f"Error: {str(e)}", "progress": 1.0})
 
 def run_autonomous_orchestrator_task(job_id: str, req: AutonomousPlanRequest):
     current_job_id.set(job_id)
@@ -90,12 +60,6 @@ class RegenerateSceneRequest(BaseModel):
 class UpdateScenesRequest(BaseModel):
     job_id: str
     scenes: List[Dict[str, Any]]
-
-@router.post("/process")
-def start_director(req: DirectorRequest):
-    job_id = create_job(f"director_{req.url[:20]}")
-    submit_to_queue(run_director_task, job_id, req)
-    return {"job_id": job_id, "message": "Director job queued successfully."}
 
 @router.post("/autonomous-plan")
 def start_autonomous_planning(req: AutonomousPlanRequest):
