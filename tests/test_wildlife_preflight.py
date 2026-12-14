@@ -197,7 +197,9 @@ class WildlifePreflightTests(unittest.TestCase):
             "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
             "rights_holder": "Rights holder", "attribution": "Rights holder",
             "duration_seconds": float("nan"), "width": 1920.5, "height": 1080,
-            "local_path": "approved_media/clip.mp4",        }        errors = validate_footage_records([record])
+            "local_path": "approved_media/clip.mp4",
+        }
+        errors = validate_footage_records([record])
         self.assertTrue(any("finite number" in item for item in errors))
         self.assertTrue(any("'width' must be a positive integer" in item for item in errors))
 
