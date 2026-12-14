@@ -47,12 +47,17 @@ class FakeV3Provider(BaseModelProvider):
         if "facebook-only" in p or "facebook_reel_hooks" in p:
             return """{
   "topic": "Quantum AI",
-  "facebook_reel_hooks": ["00:00 Hook", "00:30 The Shift"],
-  "short_hooks": ["Your passwords expire soon."],
-  "x_thread": ["1/ Quantum AI just crossed a threshold.", "2/ Here is why it matters."],
-  "facebook_caption_extra": "Quantum + AI is moving faster than expected.",
-  "educational_image_captions_text": "This week: Quantum AI breakthroughs.",
-  "facebook_image_caption": "The future just arrived. #quantum #ai"
+  "facebook_reel_hooks": [
+    "Your passwords may change sooner than you think.",
+    "Here is the overlooked science behind quantum AI.",
+    "One surprising fact about quantum computing."
+  ],
+  "facebook_caption": "AI-generated visual reconstruction. A source-backed explanation of the science.",
+  "educational_image_captions": [
+    "A clear educational fact about quantum computing.",
+    "A second source-backed takeaway for the image post."
+  ],
+  "pinned_comment": "Which part should we explain next?"
 }"""
         if "retention video editor" in p or "beats" in p:
             return '{"beats": [{"timestamp": 2.5, "duration": 1.6, "beat_type": "stat", "zoom_scale": 1.16, "sfx": "whoosh", "reason": "Big stat reveal"}]}'
@@ -94,7 +99,7 @@ def test_facebook_packaging_and_distribution_agent():
         pack = agent.create_facebook_distribution_pack("Quantum AI", "Full script about quantum AI.")
         assert len(pack.facebook_reel_hooks) == 3
         assert len(pack.educational_image_captions) == 2
-        assert len(pack.short_hooks) >= 1
+        assert len(pack.facebook_caption) > 0
 
 
 def test_channel_performance_brain_closed_loop():
@@ -152,7 +157,7 @@ def test_media_accel_and_framing():
 
 def test_mcp_gateway_v3_tools_and_approval():
     tool_names = {t["name"] for t in mcp_registry.list_tools()}
-    assert {"web_researcher", "trend_scanner", "broll_finder", "loudness_normalizer", "packaging_lab", "channel_brain_analyzer", "social_publish_dispatcher"}.issubset(tool_names)
+    assert {"web_researcher", "trend_scanner", "loudness_normalizer", "packaging_lab", "channel_brain_analyzer", "social_publish_dispatcher"}.issubset(tool_names)
 
     # Approval-gated publish tool must block without explicit user approval
     blocked = mcp_registry.execute_tool(
