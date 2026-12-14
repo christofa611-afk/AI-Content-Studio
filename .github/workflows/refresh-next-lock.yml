@@ -1,0 +1,41 @@
+name: Refresh Next.js lockfile
+on:
+  push:
+    branches:
+      - fix/security-ci-wildlife-preflight
+    paths:
+      - "web/package.json"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Regenerate lockfile from the manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify clean reproducible install
+        run: npm ci
+      - name: Verify dependency versions
+        run: npm ls next eslint-config-next
+      - name: Verify lint and production build
+        run: |
+          npm run lint
+          npm run build
+      - name: Require no moderate-or-higher production advisories
+        run: npm audit --omit=dev --audit-level=moderate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-lockfile
+          path: web/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
