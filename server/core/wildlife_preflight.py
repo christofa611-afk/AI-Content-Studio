@@ -462,13 +462,13 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
 
 
 def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[Dict[str, Any]]) -> List[str]:
-    """Validate exactly two 15-second Reel briefs against approved original footage and claims."""
+    """Validate exactly three daily 15-second Reel briefs against approved footage and claims."""
     import re
 
     errors: List[str] = []
     reels, footage = list(reels), list(footage)
-    if len(reels) != 2:
-        errors.append("A daily Reel batch must contain exactly two Reels.")
+    if len(reels) != 3:
+        errors.append("A daily Reel batch must contain exactly three Reels.")
     footage_by_id = {item.get("asset_id"): item for item in footage if isinstance(item, dict)}
     seen_ids = set()
     for index, reel in enumerate(reels, start=1):
@@ -536,7 +536,7 @@ def _stream_sha256(path: str) -> str:
     return digest.hexdigest()
 
 def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
-    """Create a rights/evidence-traceable, approval-only package for two daily 15-second Reels."""
+    """Create a rights/evidence-traceable, approval-only package for three daily 15-second Reels."""
     import hashlib
     import json
     import os
