@@ -1,6 +1,4 @@
 name: Release checks
-permissions:
-  contents: write
 on: [push, pull_request, workflow_dispatch]
 jobs:
   backend:
@@ -27,22 +25,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Apply npm's available transitive security fixes and commit lockfile
-        run: |
-          npm audit fix --package-lock-only --ignore-scripts --no-fund
-          git -C "$GITHUB_WORKSPACE" add web/package-lock.json
-          if ! git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
-            git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
-            git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C "$GITHUB_WORKSPACE" commit -m "fix(deps): patch vulnerable transitive npm packages"
-            git -C "$GITHUB_WORKSPACE" push
-          fi
       - run: npm ci
       - run: npm run lint
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=moderate
-      - name: Report complete dependency-tree advisories
-        if: always()
-        run: |
-          npm audit --json > npm-audit.json || true
-          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))'
+      - run: npm audit --audit-level=moderate
