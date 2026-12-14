@@ -4,6 +4,31 @@ from unittest.mock import patch
 
 from server.core.wildlife_evidence import create_review_signature
 
+_TEST_EVIDENCE_KEY = "test-only-wildlife-hmac-key-32-bytes-min"
+
+
+def _signed_claim(claim_id, claim_text, source_title="Peer-reviewed field study"):
+    claim = {
+        "claim_id": claim_id,
+        "claim_text": claim_text,
+        "source_class": "peer_reviewed",
+        "source_title": source_title,
+        "evidence_url": "https://example.org/study",
+        "source_excerpt": "The reviewed source reports the stated biological observation.",
+        "accessed_date": "2026-12-15",
+        "supports_claim": True,
+        "human_source_reviewed": True,
+    }
+    reviewer_id = "fixture-reviewer"
+    reviewed_at = "2026-12-15T10:00:00+00:00"
+    claim["review_record"] = {
+        "reviewer_id": reviewer_id,
+        "reviewed_at": reviewed_at,
+        "signature": create_review_signature(claim, reviewer_id, reviewed_at, _TEST_EVIDENCE_KEY),
+    }
+    return claim
+
+
 from server.core.wildlife_preflight import (
     validate_claim_records,
     validate_footage_records,
@@ -375,6 +400,11 @@ class WildlifePreflightTests(unittest.TestCase):
 
 
 class WildlifePhotoPostTests(unittest.TestCase):
+    def setUp(self):
+        self._evidence_env = patch.dict(os.environ, {"WILDLIFE_EVIDENCE_HMAC_KEY": _TEST_EVIDENCE_KEY})
+        self._evidence_env.start()
+        self.addCleanup(self._evidence_env.stop)
+
     def _photo(self, path, suffix="001", width=1800, height=1200):
         return {
             "asset_id": f"still-{suffix}", "provider": "Photographer",
@@ -404,11 +434,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
             "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
             "selected_hook": "Hook one",
             "featured_fact": "A verified biological claim.",
-            "claims": [{
-                "claim_id": "claim-1", "claim_text": "A verified biological claim.",
-                "source_title": "Field study", "evidence_url": "https://example.org/study",
-                "supports_claim": True,
-            }],
+            "claims": [_signed_claim("claim-1", "A verified biological claim.", "Field study")],
             "human_reviewed": True,
         }
 
@@ -490,8 +516,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
             reels.append({"reel_id": f"R{i}", "target_duration_seconds": 15, "human_reviewed": True,
                 "unsaturated_angle": "A", "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
                 "selected_hook": "Hook one", "beats": beats, "footage_asset_ids": [f"clip-{i}"],
-                "claims": [{"claim_id": f"C{i}", "claim_text": "Lions have forward-facing eyes.",
-                    "source_title": "Field study", "evidence_url": "https://example.org/study", "supports_claim": True}],
+                "claims": [_signed_claim(f"C{i}", "Lions have forward-facing eyes.", "Field study")],
                 "facebook_caption": "Hook one caption"})
         self.assertEqual(validate_wildlife_reels(reels, footage), [])
         self.assertTrue(validate_wildlife_reels(reels[:2], footage))
@@ -561,6 +586,11 @@ class WildlifePhotoPostTests(unittest.TestCase):
 
 
 class WildlifeDocumentaryTests(unittest.TestCase):
+    def setUp(self):
+        self._evidence_env = patch.dict(os.environ, {"WILDLIFE_EVIDENCE_HMAC_KEY": _TEST_EVIDENCE_KEY})
+        self._evidence_env.start()
+        self.addCleanup(self._evidence_env.stop)
+
     def test_documentary_script_rows_require_explicit_asset_and_source_inpoint(self):
         script = """
 Unsaturated Angle: A
@@ -639,10 +669,7 @@ Facebook Title/Hook Options
                 "human_reviewed": True, "rights_reviewed": True,
                 "target_duration_seconds": 480, "aspect_ratio": "16:9",                "footage_asset_ids": [item["asset_id"] for item in footage],
                 "footage": footage,
-                "claims": [{                    "claim_id": "claim-1", "claim_text": "Lions have forward-facing eyes.",
-                    "source_title": "Peer-reviewed field study",
-                    "evidence_url": "https://example.org/study", "supports_claim": True,
-                }],
+                "claims": [_signed_claim("claim-1", "Lions have forward-facing eyes.")],
             }
             manifest_path = os.path.join(root, "wildlife_manifest.json")
             script_path = os.path.join(root, "podcast_script.txt")
@@ -725,11 +752,7 @@ Facebook Title/Hook Options
                     "target_duration_seconds": 480, "aspect_ratio": "16:9",
                     "footage_asset_ids": [item["asset_id"] for item in footage],
                     "footage": footage,
-                    "claims": [{
-                        "claim_id": "claim-1", "claim_text": "Lions are social animals.",
-                        "source_title": "Field study", "evidence_url": "https://example.org/study",
-                        "supports_claim": True,
-                    }],
+                    "claims": [_signed_claim("claim-1", "Lions are social animals.", "Field study")],
                 }, handle)
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(script))
@@ -762,9 +785,7 @@ Facebook Title/Hook Options
             with open(manifest_path, "w", encoding="utf-8") as handle:
                 json.dump({"human_reviewed": True, "rights_reviewed": True,
                            "footage_asset_ids": ["short"], "footage": [asset],
-                           "claims": [{"claim_id": "c1", "claim_text": "Fact",
-                           "source_title": "Study", "evidence_url": "https://example.org/study",
-                           "supports_claim": True}]}, handle)
+                           "claims": [_signed_claim("c1", "Fact", "Study")]}, handle)
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write("incomplete")
             from unittest.mock import patch
