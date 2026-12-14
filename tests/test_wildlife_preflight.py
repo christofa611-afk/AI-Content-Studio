@@ -85,6 +85,8 @@ class WildlifePreflightTests(unittest.TestCase):
         script = """
 Unsaturated Angle: A
 | Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
+| 0:00–0:04 | [VISUAL CUE] [ON-SCREEN TEXT] | Narration line one. |
+| 0:04–0:08 | [VISUAL CUE] [ON-SCREEN TEXT] | Narration line two. |
 **BEAT 1: The Cold-Open Clash & Biological Paradox**
 [VISUAL CUE] [ON-SCREEN TEXT] 0:00
 **BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
