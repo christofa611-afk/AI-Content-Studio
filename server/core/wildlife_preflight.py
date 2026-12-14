@@ -561,6 +561,49 @@ def _stream_sha256(path: str) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
+def probe_video_file(path: str) -> Dict[str, Any]:
+    """Read actual video duration and dimensions; metadata alone is never trusted."""
+    import json
+    import subprocess
+
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration:stream=codec_type,width,height",
+            "-of", "json", path,
+        ],
+        check=True, capture_output=True, text=True,
+    )
+    payload = json.loads(result.stdout)
+    stream = next(
+        (item for item in payload.get("streams", [])
+         if item.get("codec_type") == "video" and item.get("width") and item.get("height")),
+        None,
+    )
+    if stream is None:
+        raise ValueError("no readable video stream")
+    duration = float(payload.get("format", {}).get("duration", 0))
+    if duration <= 0:
+        raise ValueError("video duration is missing or zero")
+    return {
+        "duration_seconds": duration,
+        "width": int(stream["width"]),
+        "height": int(stream["height"]),
+    }
+
+
+def validate_video_file(path: str, record: Dict[str, Any]) -> Dict[str, Any]:
+    """Fail closed when actual media does not match the reviewed footage manifest."""
+    label = str(record.get("asset_id") or "wildlife clip")
+    actual = probe_video_file(path)
+    declared_duration = float(record.get("duration_seconds", 0))
+    if abs(actual["duration_seconds"] - declared_duration) > 1.0:
+        raise ValueError(f"{label}: actual video duration differs from the manifest.")
+    for dimension in ("width", "height"):
+        if actual[dimension] != int(record.get(dimension, 0)):
+            raise ValueError(f"{label}: actual video {dimension} differs from the manifest.")
+    return actual
+
 def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
     """Create a rights/evidence-traceable, approval-only package for three daily 15-second Reels."""
     import hashlib
@@ -592,6 +635,10 @@ def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
             media_path = os.path.realpath(os.path.join(root, asset["local_path"]))
             if os.path.commonpath([root, media_path]) != root or not os.path.isfile(media_path):
                 raise ValueError(f"{reel['reel_id']}: approved source clip is missing or outside the workspace.")
+            try:
+                validate_video_file(media_path, asset)
+            except Exception as exc:
+                raise ValueError(f"{reel['reel_id']}: source media validation failed ({exc}).") from exc
             selected_assets.append({
                 "asset_id": asset_id,
                 "local_path": asset["local_path"],
@@ -785,6 +832,11 @@ def prepare_wildlife_documentary_package(
         media_path = os.path.realpath(os.path.join(root, asset.get("local_path", "")))
         if os.path.commonpath([root, media_path]) != root or not os.path.isfile(media_path):
             errors.append(f"Documentary footage '{asset_id}' is missing or outside the workspace.")
+            continue
+        try:
+            validate_video_file(media_path, asset)
+        except Exception as exc:
+            errors.append(f"Documentary footage '{asset_id}' failed actual media validation ({exc}).")
             continue
         selected_footage.append({
             "asset_id": asset_id,
