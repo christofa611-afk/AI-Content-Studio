@@ -61,6 +61,10 @@ class WildlifePreflightTests(unittest.TestCase):
                         "sha256": digest, "duration_seconds": 480,
                         "width": 1920, "height": 1080,
                     }],
+                    "timeline": [{
+                        "start_seconds": 0, "duration_seconds": 480,
+                        "asset_id": "selected-clip", "source_in_seconds": 0,
+                    }],
                 }],
             }
             with open(package_path, "w", encoding="utf-8") as handle:
@@ -108,6 +112,10 @@ class WildlifePreflightTests(unittest.TestCase):
                     "asset_id": "short-clip", "local_path": "approved.mp4",
                     "sha256": digest, "duration_seconds": 479,
                     "width": 1920, "height": 1080,
+                }],
+                "timeline": [{
+                    "start_seconds": 0, "duration_seconds": 480,
+                    "asset_id": "short-clip", "source_in_seconds": 0,
                 }],
             }]}
             with open(package_path, "w", encoding="utf-8") as handle:
@@ -501,6 +509,7 @@ class WildlifeDocumentaryTests(unittest.TestCase):
             beat_marker = f"BEAT {beat_number} "
             script_lines.append(
                 f"| {timestamp} | {beat_marker}[VISUAL CUE] African lion in savanna "
+                f"[ASSET: clip-{index // 16}] [SOURCE IN: {(index % 16) * 5 // 60:02}:{(index % 16) * 5 % 60:02}] "
                 f"[ON-SCREEN TEXT] [REAL FIELD EVIDENCE] | "
                 "Lions track movement across open grassland while prey animals remain alert. |"
             )
@@ -559,6 +568,9 @@ class WildlifeDocumentaryTests(unittest.TestCase):
             self.assertEqual(documentary["aspect_ratio"], "16:9")
             self.assertEqual(documentary["spoken_word_count"], 1056)
             self.assertEqual(len(documentary["footage"]), 6)
+            self.assertEqual(len(documentary["timeline"]), 96)
+            self.assertEqual(documentary["timeline"][0]["asset_id"], "clip-0")
+            self.assertEqual(documentary["timeline"][16]["asset_id"], "clip-1")
             self.assertEqual(documentary["rendering_status"], "NOT_RENDERED")
             self.assertEqual(documentary["publishing_status"], "APPROVAL_REQUIRED")
 
@@ -594,6 +606,7 @@ class WildlifeDocumentaryTests(unittest.TestCase):
                 beat = 1 if seconds < 15 else 2 if seconds < 90 else 3 if seconds < 150 else 4 if seconds < 470 else 5
                 script.append(
                     f"| {seconds // 60:02}:{seconds % 60:02} | BEAT {beat} [VISUAL CUE] lion "
+                    f"[ASSET: clip-{index // 16}] [SOURCE IN: {(index % 16) * 5 // 60:02}:{(index % 16) * 5 % 60:02}] "
                     f"[ON-SCREEN TEXT] [VERIFIED FACT] | Lions move through the documented habitat. |"
                 )
             script.extend([
