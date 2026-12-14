@@ -65,6 +65,11 @@ def test_publish_and_social_path_traversal_blocked():
     })
     assert res2.status_code == 404
 
+    # The old URL-based/local clipper and stock/paid director routes are not active.
+    assert client.post("/api/clipper/analyze", json={"url": "https://example.org/video.mp4"}).status_code == 404
+    assert client.post("/api/director/process", json={"url": "https://example.org/video.mp4"}).status_code == 404
+    assert client.post("/api/director/render-plan", json={"job_id": "legacy"}).status_code == 404
+
 def test_explainer_local_file_path_traversal_blocked():
     """Verifies ExplainerEngine blocks copying local files outside workspace."""
     from server.core.explainer_engine import ExplainerEngine
