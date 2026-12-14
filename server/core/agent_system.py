@@ -60,7 +60,7 @@ class ScriptScene(BaseModel):
     narration: str
     visual_description: str
     camera_framing: str = "Wide"  # Wide, Medium, Close-up, Punch-in
-    broll_query: Optional[str] = None
+    ai_visual_prompt: Optional[str] = None
     music_cue: Optional[str] = None
     sfx_cue: Optional[str] = None
     locked: bool = False
@@ -71,7 +71,7 @@ class VideoScriptPlan(BaseModel):
     hook: str
     target_duration_sec: int
     scenes: List[ScriptScene]
-    estimated_cost_usd: float = 0.05
+    estimated_cost_usd: Optional[float] = None
 
 
 class QACheckResult(BaseModel):
@@ -371,7 +371,7 @@ Return JSON ONLY matching this schema:
       "narration": "What the narrator says",
       "visual_description": "Cinematic visual description for image generation",
       "camera_framing": "Close-up / Medium / Wide / Punch-in",
-      "broll_query": "stock search keywords",
+      "ai_visual_prompt": "Detailed original AI-generated African wildlife scene prompt; do not request stock footage",
       "music_cue": "ambient / upbeat / dramatic / suspense",
       "sfx_cue": "whoosh / braam / riser / pop / none",
       "locked": false
