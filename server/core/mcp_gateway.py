@@ -150,50 +150,6 @@ class MCPPluginRegistry:
             _handle_trend_scan,
         )
 
-        # 3. B-Roll Query Plugin (Wired to Pixabay when configured)
-        def _handle_broll(p: Dict[str, Any]) -> Dict[str, Any]:
-            import requests
-            from config import load_config
-            query = str(p.get("query", "")).strip()
-            limit = int(p.get("limit", 3))
-            cfg = load_config()
-            api_key = cfg.get("PIXABAY_API_KEY", "")
-            if api_key and query:
-                res = requests.get(
-                    "https://pixabay.com/api/videos/",
-                    params={"key": api_key, "q": query, "per_page": max(3, min(10, limit))},
-                    timeout=8,
-                )
-                if res.status_code == 200:
-                    hits = res.json().get("hits", [])[:limit]
-                    return {
-                        "provider": "Pixabay",
-                        "keywords": query,
-                        "clips_found": len(hits),
-                        "results": [
-                            {"id": h.get("id"), "tags": h.get("tags"), "duration": h.get("duration"),
-                             "url": h.get("videos", {}).get("medium", {}).get("url")}
-                            for h in hits
-                        ],
-                    }
-            return {
-                "provider": "Pixabay (configure PIXABAY_API_KEY for live stock results)",
-                "keywords": query,
-                "clips_found": 0,
-                "results": [],
-            }
-
-        self.register_tool(
-            MCPToolDefinition(
-                name="broll_finder",
-                category="media",
-                description="Queries Pixabay stock video library for contextual B-Roll clips.",
-                required_permissions=[PluginPermission.EXTERNAL_NETWORK],
-                input_schema={"query": "string", "limit": "int"},
-            ),
-            _handle_broll,
-        )
-
         # 4. Audio Loudness Normalizer Plugin
         self.register_tool(
             MCPToolDefinition(
