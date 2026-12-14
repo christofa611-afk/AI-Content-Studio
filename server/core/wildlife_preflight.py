@@ -44,6 +44,9 @@ def validate_footage_records(records: Iterable[Dict[str, Any]]) -> List[str]:
         return ["No footage records supplied; assembly must not start."]
 
     for index, record in enumerate(records, start=1):
+        if not isinstance(record, dict):
+            errors.append(f"Footage record {index} must be an object.")
+            continue
         label = str(record.get("asset_id") or f"record {index}")
         for field in REQUIRED_FOOTAGE_FIELDS:
             value = record.get(field)
@@ -63,14 +66,21 @@ def validate_footage_records(records: Iterable[Dict[str, Any]]) -> List[str]:
             normalized_path = local_path.replace("\\", "/")
             if normalized_path.startswith("/") or any(part == ".." for part in normalized_path.split("/")):
                 errors.append(f"{label}: 'local_path' must be relative and stay inside the project workspace.")
-        for field in ("duration_seconds", "width", "height"):
+        duration = record.get("duration_seconds")
+        if duration is not None:
+            try:
+                import math
+                numeric_duration = float(duration)
+                if isinstance(duration, bool) or not math.isfinite(numeric_duration) or numeric_duration <= 0:
+                    errors.append(f"{label}: 'duration_seconds' must be a finite number greater than zero.")
+            except (TypeError, ValueError):
+                errors.append(f"{label}: 'duration_seconds' must be numeric.")
+        for field in ("width", "height"):
             value = record.get(field)
-            if value is not None:
-                try:
-                    if float(value) <= 0:
-                        errors.append(f"{label}: '{field}' must be greater than zero.")
-                except (TypeError, ValueError):
-                    errors.append(f"{label}: '{field}' must be numeric.")
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value <= 0
+            ):
+                errors.append(f"{label}: '{field}' must be a positive integer.")
         asset_id = record.get("asset_id")
         source_id = record.get("source_id")
         source_url = record.get("source_url")
