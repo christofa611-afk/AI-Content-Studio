@@ -730,6 +730,13 @@ def prepare_wildlife_documentary_package(
         )
     if not row_seconds or row_seconds[0] != 0:
         errors.append("Documentary visual timeline must begin at 00:00.")
+    final_rows = []
+    for row in table_rows:
+        timestamp = re.search(r"(\\d{1,2}):(\\d{2})", row.split("|")[1] if "|" in row else "")
+        if timestamp and int(timestamp.group(1)) * 60 + int(timestamp.group(2)) >= 470:
+            final_rows.append(row)
+    if not final_rows or not any("BEAT 5" in row for row in final_rows):
+        errors.append("The final 10 seconds must contain the labelled BEAT 5 visual/narration rows.")
     if not row_seconds or max(row_seconds) < 470:
         errors.append("Beat 5 must be represented in the final 10 seconds of the 8-minute timeline.")
     if row_seconds and max(row_seconds) > 480:
