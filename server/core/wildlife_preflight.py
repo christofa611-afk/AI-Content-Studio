@@ -319,9 +319,16 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
     if not posts:
         return ["No educational photo posts supplied."]
     expected_labels = REQUIRED_BEATS
+    seen_photo_assets = set()
     for index, post in enumerate(posts, start=1):
         label = str(post.get("post_id") or f"post {index}")
+        if not isinstance(post.get("post_id"), str) or not post.get("post_id", "").strip():
+            errors.append(f"{label}: post_id is required.")
         asset_id = post.get("photo_asset_id")
+        if asset_id in seen_photo_assets:
+            errors.append(f"{label}: a still photo cannot be reused for multiple posts in the same package.")
+        if asset_id:
+            seen_photo_assets.add(asset_id)
         if asset_id not in photos:
             errors.append(f"{label}: photo_asset_id does not match a validated photo asset.")
         beats = post.get("beats")
@@ -350,7 +357,11 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
             errors.append(f"{label}: exactly three Facebook title/thumbnail hooks are required.")
         if post.get("human_reviewed") is not True:
             errors.append(f"{label}: human editorial/photo review is not confirmed.")
-        errors.extend(validate_claim_records(post.get("claims", [])))
+        claims = post.get("claims", [])
+        if not isinstance(claims, list):
+            errors.append(f"{label}: claims must be a list of evidence records.")
+        else:
+            errors.extend(validate_claim_records(claims))
     return errors
 
 
