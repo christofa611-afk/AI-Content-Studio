@@ -89,7 +89,7 @@ The example is a schema illustration, not a verified lion photograph, source, cl
 - Every photo has unique source identifiers and an HTTP(S) source page.
 - Species scientific name, exact visible behaviour, habitat, creator/rights-holder, licence, attribution, alt text, and local path are mandatory.
 - Image file must exist inside the project workspace and decode as JPEG, PNG, or WebP.
-- Actual image dimensions must match the manifest.
+- Actual image dimensions must match the manifest. Original photos must be at least 1000 pixels on the short edge, 1600 pixels on the long edge, and 2 megapixels overall.
 - Every post must point to a validated photo and contain exactly five beats in the mandatory order.
 - Every beat requires copy and a 2–4 word on-screen text callout.
 - Each daily batch contains exactly two posts, with two different approved still photographs and unique post IDs.
