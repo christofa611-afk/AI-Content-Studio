@@ -160,7 +160,7 @@ class WildlifePreflightTests(unittest.TestCase):
             with patch("server.core.wildlife_preflight.validate_video_file", return_value={
                 "duration_seconds": 479.0, "width": 1920, "height": 1080, "has_audio": False
             }), patch("server.core.wildlife_preflight.subprocess.run") as run:
-                with self.assertRaisesRegex(ValueError, "480 seconds are required"):
+                with self.assertRaisesRegex(ValueError, "exceeds source clip"):
                     assemble_wildlife_documentary_video(package_path, root, os.path.join(root, "out.mp4"))
             run.assert_not_called()
 
