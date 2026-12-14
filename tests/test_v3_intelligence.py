@@ -179,6 +179,20 @@ def test_mcp_gateway_v3_tools_and_approval():
     assert rejected.success is False
     assert "Facebook only" in (rejected.error or "")
 
+    # Scheduling remains blocked until Drive archive verification is implemented.
+    blocked_schedule = mcp_registry.execute_tool(
+        "social_publish_dispatcher",
+        {
+            "platform": "facebook", "scheduler": "buffer",
+            "approval_status": "APPROVED", "approval_reference": "APPROVED-1",
+            "drive_file_id": "unverified-drive-id", "due_at": "2026-12-15T09:00:00+02:00",
+        },
+        granted_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
+        user_approved=True,
+    )
+    assert blocked_schedule.success is False
+    assert "Drive integration" in (blocked_schedule.error or "")
+
     # Loudness normalizer executes cleanly
     ok = mcp_registry.execute_tool("loudness_normalizer", {"target_lufs": -14.0})
     assert ok.success is True
