@@ -13,6 +13,7 @@ import os
 import re
 import time
 import json
+import hashlib
 import logging
 import subprocess
 import wave
@@ -624,6 +625,17 @@ class Pipeline:
                      "-c", "copy", bg_video_file],
                     check=True, capture_output=True
                 )
+                receipt_file = os.path.join(output_dir, "wildlife_assembly_receipt.json")
+                with open(manifest_file, "rb") as source_handle:
+                    manifest_digest = hashlib.sha256(source_handle.read()).hexdigest()
+                with open(script_file, "rb") as script_handle:
+                    script_digest = hashlib.sha256(script_handle.read()).hexdigest()
+                with open(receipt_file, "w", encoding="utf-8") as receipt_handle:
+                    json.dump({
+                        "manifest_sha256": manifest_digest,
+                        "script_sha256": script_digest,
+                        "approved_asset_ids": [asset["asset_id"] for asset in wildlife_package["footage"]],
+                    }, receipt_handle, indent=2)
                 logging.info("Wildlife video assembled exclusively from manifest-approved footage.")
                 self.update_status(8, f"✅ {len(approved_clips)} approved clips", 1.0)
             elif "Video Generation" in steps_to_run and bg_mode == "AI Video" and os.path.exists(bg_video_file):
@@ -744,6 +756,22 @@ class Pipeline:
                 final_audio = mixed_audio_file
                 self.update_status(9, "☑️", 1.0)
             self._check_stop()
+
+            if "Create Final Video" in steps_to_run and self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                receipt_file = os.path.join(output_dir, "wildlife_assembly_receipt.json")
+                manifest_file = os.path.join(output_dir, "wildlife_manifest.json")
+                if not os.path.isfile(receipt_file) or not os.path.isfile(manifest_file):
+                    raise RuntimeError("Final wildlife render blocked: no verified footage assembly receipt exists.")
+                with open(receipt_file, "r", encoding="utf-8") as receipt_handle:
+                    assembly_receipt = json.load(receipt_handle)
+                with open(manifest_file, "rb") as source_handle:
+                    current_manifest_digest = hashlib.sha256(source_handle.read()).hexdigest()
+                with open(script_file, "rb") as script_handle:
+                    current_script_digest = hashlib.sha256(script_handle.read()).hexdigest()
+                if assembly_receipt.get("manifest_sha256") != current_manifest_digest:
+                    raise RuntimeError("Final wildlife render blocked: footage manifest changed after preflight.")
+                if assembly_receipt.get("script_sha256") != current_script_digest:
+                    raise RuntimeError("Final wildlife render blocked: script changed after footage preflight.")
 
             if "Create Final Video" in steps_to_run and os.path.exists(final_video_file):
                 # If captions are enabled, force re-assembly so they get baked into the video
