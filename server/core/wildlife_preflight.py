@@ -608,7 +608,7 @@ def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
 def write_wildlife_approval_queue(project_root: str, photo_package_path: str = None,
                                   reel_package_path: str = None,
                                   documentary_package_path: str = None) -> str:
-    """Combine approved-source photo and Reel packages into a human approval queue; never publishes."""
+    """Combine approved-source photo, Reel, and documentary packages into a human approval queue; never publishes."""
     import json
     import os
 
@@ -629,7 +629,7 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
         for item in package.get(collection, []):
             entry = {
                 "content_type": kind,
-                "content_id": item.get("post_id") if kind == "PHOTO" else item.get("reel_id"),
+                "content_id": item.get("post_id") if kind == "PHOTO" else (item.get("reel_id") if kind == "REEL" else item.get("documentary_id")),
                 "caption": item.get("facebook_caption"),
                 "source_records": item.get("photo_source") if kind == "PHOTO" else item.get("footage"),
                 "claims": item.get("claims", []),
@@ -646,13 +646,14 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
                 entry["beats"] = item.get("beats")
                 entry["rendering_status"] = item.get("rendering_status")
             else:
+                entry["script_path"] = item.get("script_path")
                 entry["target_duration_seconds"] = item.get("target_duration_seconds")
                 entry["aspect_ratio"] = item.get("aspect_ratio")
                 entry["script_sha256"] = item.get("script_sha256")
                 entry["rendering_status"] = item.get("rendering_status")
             queue_items.append(entry)
     if not queue_items:
-        raise ValueError("No validated photo or Reel packages were supplied to the approval queue.")
+        raise ValueError("No validated photo, Reel, or documentary packages were supplied to the approval queue.")
     output_path = os.path.join(root, "wildlife_approval_queue.json")
     with open(output_path, "w", encoding="utf-8") as handle:
         json.dump({
