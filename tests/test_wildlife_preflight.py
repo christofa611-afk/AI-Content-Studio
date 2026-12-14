@@ -197,8 +197,7 @@ class WildlifePreflightTests(unittest.TestCase):
             "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
             "rights_holder": "Rights holder", "attribution": "Rights holder",
             "duration_seconds": float("nan"), "width": 1920.5, "height": 1080,
-            "local_path": "approved_media/clip.mp4",        }
-        errors = validate_footage_records([record])
+            "local_path": "approved_media/clip.mp4",        }        errors = validate_footage_records([record])
         self.assertTrue(any("finite number" in item for item in errors))
         self.assertTrue(any("'width' must be a positive integer" in item for item in errors))
 
@@ -397,8 +396,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
 
     def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
         import tempfile        with tempfile.TemporaryDirectory() as root:
-            photo = self._photo("../outside/lion.jpg", width=999)
-            errors = validate_photo_records([photo], root)
+            photo = self._photo("../outside/lion.jpg", width=999)            errors = validate_photo_records([photo], root)
             self.assertTrue(any("relative path" in error for error in errors))
 
     def test_rejects_photo_post_without_five_beats_or_human_review(self):
@@ -597,8 +595,7 @@ Facebook Title/Hook Options
                 "human_reviewed": True, "rights_reviewed": True,
                 "target_duration_seconds": 480, "aspect_ratio": "16:9",                "footage_asset_ids": [item["asset_id"] for item in footage],
                 "footage": footage,
-                "claims": [{
-                    "claim_id": "claim-1", "claim_text": "Lions have forward-facing eyes.",
+                "claims": [{                    "claim_id": "claim-1", "claim_text": "Lions have forward-facing eyes.",
                     "source_title": "Peer-reviewed field study",
                     "evidence_url": "https://example.org/study", "supports_claim": True,
                 }],
@@ -647,7 +644,7 @@ Facebook Title/Hook Options
                     "species_scientific_name": "Panthera leo", "habitat": "African savanna",
                     "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
                     "rights_holder": "Rights holder", "attribution": "Rights holder",
-                    "duration_seconds": 80, "width": 1920, "height": 1080,
+                    "duration_seconds": 82, "width": 1920, "height": 1080,
                     "local_path": relative,
                 })
             script = [
@@ -661,7 +658,7 @@ Facebook Title/Hook Options
                 script.append(
                     f"| {seconds // 60:02}:{seconds % 60:02} | BEAT {beat} [VISUAL CUE] lion "
                     f"[ASSET: clip-{index // 16}] [SOURCE IN: {(index % 16) * 5 // 60:02}:{(index % 16) * 5 % 60:02}] "
-                    f"[ON-SCREEN TEXT] [VERIFIED FACT] | Lions move through the documented habitat. |"
+                    f"[ON-SCREEN TEXT] [VERIFIED FACT] | Lions move across savanna as field researchers document their natural behaviour. |"
                 )
             script.extend([
                 *[f"**{label}**" for label in (
@@ -693,7 +690,7 @@ Facebook Title/Hook Options
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(script))
             with patch("server.core.wildlife_preflight.probe_video_file", return_value={
-                "duration_seconds": 78.5, "width": 1920, "height": 1080
+                "duration_seconds": 80.0, "width": 1920, "height": 1080
             }):
                 with self.assertRaisesRegex(ValueError, "actual video duration differs"):
                     prepare_wildlife_documentary_package(manifest_path, script_path, root)
