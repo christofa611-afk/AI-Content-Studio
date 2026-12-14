@@ -99,6 +99,10 @@ class BufferFacebookClient:
         allowed = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".m4v", ".avi", ".webm"}
         if suffix not in allowed:
             raise BufferIntegrationError(f"Unsupported Buffer media extension: {suffix or '(none)'}.")
+        if suffix in {".jpg", ".jpeg", ".png", ".webp"} and size > 10 * 1024 * 1024:
+            raise BufferIntegrationError("Buffer image uploads are limited to 10 MB.")
+        if suffix in {".mp4", ".mov", ".m4v", ".avi", ".webm"} and size > 1024 * 1024 * 1024:
+            raise BufferIntegrationError("Buffer video uploads are limited to 1 GB.")
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Tus-Resumable": "1.0.0",
@@ -159,6 +163,7 @@ class BufferFacebookClient:
         }
         """
         for delay in (5, 10, 20, 40, 60):
+            self._sleep(delay)
             data = self._graphql(query, {"input": {"organizationId": self.organization_id, "ids": [asset_id]}})
             edges = data.get("assets", {}).get("edges", [])
             asset = next((edge.get("node") for edge in edges if edge.get("node", {}).get("id") == asset_id), None)
@@ -166,7 +171,6 @@ class BufferFacebookClient:
                 return asset
             if asset and asset.get("status") == "failed":
                 raise BufferIntegrationError("Buffer could not process the uploaded media.")
-            self._sleep(delay)
         raise BufferIntegrationError("Buffer media asset did not become ready within the allowed wait.")
 
     def create_draft(self, text: str, asset_id: str, media_type: str, post_type: str, ai_disclosure: str) -> dict[str, Any]:
@@ -228,6 +232,7 @@ class BufferFacebookClient:
             "assets": [asset],
             "metadata": {"facebook": {"type": post_type}},
             "aiAssisted": True,
+            "needsApproval": False,
             "saveToDraft": save_to_draft,
         }
         if due_at is not None:
