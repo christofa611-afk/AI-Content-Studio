@@ -389,5 +389,35 @@ class WildlifeDocumentaryTests(unittest.TestCase):
                 prepare_wildlife_documentary_package(manifest_path, script_path, root)
 
 
+    def test_documentary_is_added_to_the_shared_approval_queue(self):
+        import json
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root:
+            package_path = os.path.join(root, "documentary.json")
+            with open(package_path, "w", encoding="utf-8") as handle:
+                json.dump({"documentaries": [{
+                    "documentary_id": "DOC-001",
+                    "script_path": "podcast_script.txt",
+                    "target_duration_seconds": 480,
+                    "aspect_ratio": "16:9",
+                    "script_sha256": "abc123",
+                    "rendering_status": "NOT_RENDERED",
+                    "footage": [{"asset_id": "clip-1"}],
+                    "claims": [],
+                }]}, handle)
+            queue_path = write_wildlife_approval_queue(root, None, None, package_path)
+            with open(queue_path, "r", encoding="utf-8") as handle:
+                queue = json.load(handle)
+            entry = queue["queue"][0]
+            self.assertEqual(entry["content_type"], "DOCUMENTARY")
+            self.assertEqual(entry["content_id"], "DOC-001")
+            self.assertEqual(entry["script_path"], "podcast_script.txt")
+            self.assertEqual(entry["target_duration_seconds"], 480)
+            self.assertEqual(entry["publishing_status"], "APPROVAL_REQUIRED")
+            self.assertFalse(queue["publishing_performed"])
+
+
 if __name__ == "__main__":
     unittest.main()
