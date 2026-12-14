@@ -144,19 +144,19 @@ class WildlifePreflightTests(unittest.TestCase):
         self.assertTrue(any("exactly three columns" in item for item in errors))
 
     def test_rejects_non_increasing_documentary_timestamps(self):
-        script = self._valid_timed_five_beat_script().replace("| 00:04 |", "| 00:00 |", 1)
+        script = self._valid_timed_five_beat_script().replace("| 00:05 |", "| 00:00 |", 1)
         errors = validate_script_text(script)
         self.assertTrue(any("strictly increasing" in item for item in errors))
 
     def test_rejects_empty_spoken_narration_cell(self):
         script = self._valid_timed_five_beat_script().replace(
-            "| A documented opening. |", "|   |", 1
+            "| The documented animals use their habitat to survive. |", "|   |", 1)
         )
         errors = validate_script_text(script)
         self.assertTrue(any("has no spoken narration" in item for item in errors))
 
     def test_rejects_invalid_seconds_in_documentary_timestamp(self):
-        script = self._valid_timed_five_beat_script().replace("| 00:04 |", "| 00:64 |", 1)
+        script = self._valid_timed_five_beat_script().replace("| 00:05 |", "| 00:64 |", 1)
         errors = validate_script_text(script)
         self.assertTrue(any("valid mm:ss timestamp" in item for item in errors))
 
