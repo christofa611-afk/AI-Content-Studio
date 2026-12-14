@@ -534,42 +534,42 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
             raise ValueError(f"{post['post_id']}: source photograph changed after approval.")
         with Image.open(photo_path) as source:
             source = ImageOps.exif_transpose(source).convert("RGB")
-            source.thumbnail((width - 80, 800), Image.Resampling.LANCZOS)
+            source.thumbnail((width - 80, 700), getattr(Image, "Resampling", Image).LANCZOS)
             canvas = Image.new("RGB", (width, height), background)
             photo_x = (width - source.width) // 2
-            photo_y = 40 + (800 - source.height) // 2
+            photo_y = 40 + (700 - source.height) // 2
             canvas.paste(source, (photo_x, photo_y))
 
         draw = ImageDraw.Draw(canvas)
-        panel_top = 880
+        panel_top = 780
         draw.rectangle((0, panel_top, width, height), fill=background)
         draw.rectangle((64, panel_top + 28, 180, panel_top + 36), fill=accent)
 
         species = post["photo_source"]["species_scientific_name"]
         species_font = font(bold_path, 28)
-        draw.text((64, panel_top + 58), species, font=species_font, fill=accent)
+        draw.text((64, panel_top + 42), species, font=species_font, fill=accent)
 
         title_font, title_lines, title_line_height = fit_lines(
-            draw, post["graphic_title"], width - 128, 170, 56, 38, 8, True
+            draw, post["graphic_title"], width - 128, 170, 54, 36, 8, True
         )
-        title_y = panel_top + 112
+        title_y = panel_top + 88
         for line in title_lines:
             draw.text((64, title_y), line, font=title_font, fill=foreground)
             title_y += title_line_height
 
         fact_font, fact_lines, fact_line_height = fit_lines(
-            draw, post["graphic_fact"], width - 128, 150, 34, 25, 8, False
+            draw, post["graphic_fact"], width - 128, 135, 32, 24, 8, False
         )
-        fact_y = max(title_y + 16, panel_top + 315)
+        fact_y = max(title_y + 12, panel_top + 270)
         for line in fact_lines:
             draw.text((64, fact_y), line, font=fact_font, fill=muted)
             fact_y += fact_line_height
 
         attribution = post["photo_source"]["attribution"]
         credit_font, credit_lines, credit_line_height = fit_lines(
-            draw, f"PHOTO: {attribution}", width - 128, 70, 22, 16, 5, False
+            draw, f"PHOTO: {attribution}", width - 128, 70, 20, 15, 5, False
         )
-        credit_y = max(fact_y + 18, height - 105)
+        credit_y = max(fact_y + 18, height - 90)
         if credit_y + len(credit_lines) * credit_line_height > height - 24:
             raise ValueError(f"{post['post_id']}: photo attribution does not fit; shorten it without removing the rights holder.")
         for line in credit_lines:
@@ -582,7 +582,7 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
         outputs.append({
             "post_id": post["post_id"],
             "graphic_path": os.path.relpath(output_path, root).replace("\\", "/"),
-            "graphic_sha256": sha256_file(output_path),
+            "graphic_sha256": hashlib.sha256(open(output_path, "rb").read()).hexdigest(),
             "width": width,
             "height": height,
             "format": "PNG",
