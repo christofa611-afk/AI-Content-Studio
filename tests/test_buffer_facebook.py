@@ -93,6 +93,7 @@ class BufferFacebookTests(unittest.TestCase):
         self.assertEqual(input_data["metadata"]["facebook"]["type"], "reel")
         self.assertEqual(input_data["assets"][0]["video"]["id"], "asset-1")
         self.assertTrue(input_data["aiAssisted"])
+        self.assertFalse(input_data["needsApproval"])
 
     def test_scheduling_requires_human_approval_and_drive_archive(self):
         client = self.client()
