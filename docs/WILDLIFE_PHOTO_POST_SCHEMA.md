@@ -4,11 +4,11 @@ This workflow is part of the Nature Frontiers SA wildlife mode. It accepts real 
 
 ## File and activation
 
-Place \`wildlife_photo_manifest.json\` inside the topic workspace, beside \`podcast_script.txt\`. Set \`GENERATE_WILDLIFE_PHOTO_POSTS\` to \`true\` to require this workflow during a pipeline run. If the manifest exists, the workflow runs even when the toggle is false. If the toggle is true and the manifest is missing, the run fails closed.
+Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast_script.txt`. Set `GENERATE_WILDLIFE_PHOTO_POSTS` to `true` to require this workflow during a pipeline run. If the manifest exists, the workflow runs even when the toggle is false. If the toggle is true and the manifest is missing, the run fails closed.
 
 ## Required JSON structure
 
-\`\`\`json
+```json
 {
   "photos": [
     {
@@ -78,7 +78,7 @@ Place \`wildlife_photo_manifest.json\` inside the topic workspace, beside \`podc
     }
   ]
 }
-\`\`\`
+```
 
 The example is a schema illustration, not a verified lion photograph, source, claim, licence, or story. Replace every value with actual reviewed evidence.
 
@@ -91,10 +91,10 @@ The example is a schema illustration, not a verified lion photograph, source, cl
 - Every post must point to a validated photo and contain exactly five beats in the mandatory order.
 - Every beat requires copy and a 2–4 word on-screen text callout.
 - Each post labels Unsaturated Angle A, B, or C and supplies exactly three Facebook title/thumbnail hooks.
-- Every factual claim needs an evidence URL and an explicit human-reviewed \`supports_claim: true\`.
-- Each post must carry \`human_reviewed: true\`. This is an attestation, not automated proof.
+- Every factual claim needs an evidence URL and an explicit human-reviewed `supports_claim: true`.
+- Each post must carry `human_reviewed: true`. This is an attestation, not automated proof.
 
-On success the pipeline writes \`educational_photo_posts.json\`, including the still-photo SHA-256, source and rights metadata, five-beat copy, claim records, and \`APPROVAL_REQUIRED\` status. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
+On success the pipeline writes `educational_photo_posts.json`, including the still-photo SHA-256, source and rights metadata, five-beat copy, claim records, and `APPROVAL_REQUIRED` status. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
 
 ## Relationship to the existing five-beat script
 
