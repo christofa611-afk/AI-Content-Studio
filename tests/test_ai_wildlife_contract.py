@@ -32,6 +32,7 @@ def asset(label):
         "visual_origin": "ai_generated",
 
         "ai_disclosure": "AI-generated visual reconstruction; narration describes verified animal biology.",
+        "caption": "AI-generated visual reconstruction. Educational content based on reviewed sources.",
         "human_reviewed": True,
         "approval_status": "APPROVAL_REQUIRED",
         "claims": [claim],
@@ -130,7 +131,7 @@ class AIWildlifeContractTests(unittest.TestCase):
 
     def test_rejects_missing_or_altered_case_reconstruction_disclosure(self):
         batch = valid_batch()
-        batch["daily_reels"][0]["ai_disclosure"] = "ai-generated visual reconstruction"
+        batch["daily_reels"][0]["caption"] = "ai-generated visual reconstruction"
         errors = validate_ai_wildlife_batch(batch)
         self.assertTrue(any("exact case-sensitive AI reconstruction disclosure" in e for e in errors))
 
