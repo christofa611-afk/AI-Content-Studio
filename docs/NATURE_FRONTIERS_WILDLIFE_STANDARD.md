@@ -40,6 +40,10 @@ Every script package must also state:
 - the evidence sources supporting biological claims and measurements;
 - footage source and rights/attribution records for every selected clip.
 
+## Eight-minute documentary preflight
+
+The weekly documentary path reads the reviewed `wildlife_manifest.json` and the approved `podcast_script.txt`, then creates `wildlife_documentary_package.json` and adds it to the shared human approval queue. It requires an eight-minute (480-second), 16:9 target; 1,000–1,200 spoken words; the five ordered beats; a three-column timestamp/visual/narration table with 3–5-second visual changes; Beat 5 explicitly represented in the final 10 seconds; three Facebook hooks; sourced claims; explicit human editorial/species and rights review; and at least 480 seconds of distinct source footage. It records file hashes and source/rights metadata. The package remains `NOT_RENDERED` and `APPROVAL_REQUIRED`; it is not an MP4 and does not publish.
+
 ## Evidence and footage gates
 
 - Use scientific species names in the footage record. Species, habitat, and observed behaviour must match the intended scene.
