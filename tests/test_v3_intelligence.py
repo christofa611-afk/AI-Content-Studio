@@ -12,6 +12,7 @@ Comprehensive tests for AI Content Studio v3.0 upgrades:
 """
 
 from unittest.mock import patch
+import pytest
 from server.core.model_gateway import ModelGateway, BaseModelProvider
 from server.core.agent_system import PackagingAgent, LearningAgent
 from server.core.director_engine import detect_semantic_beats
