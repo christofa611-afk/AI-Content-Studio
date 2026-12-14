@@ -1,3 +1,9 @@
+> **LEGACY SCHEMA — NOT THE ACTIVE IMAGE-POST PIPELINE**
+>
+> This schema describes the former original-photograph-only workflow. It is retained for legacy compatibility and historical tests only. It is superseded by [docs/PRODUCTION_RULES.md](PRODUCTION_RULES.md). The active brief calls for AI-generated educational wildlife image posts with accurate text, factual sources, AI disclosure, and human review.
+
+---
+
 # Educational wildlife photo-post manifest
 
 This workflow is part of the Nature Frontiers SA wildlife mode. It accepts real still photographs only; it does not generate AI art, scrape images, download images, publish posts, or decide whether a licence is legally sufficient.
