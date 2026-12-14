@@ -113,10 +113,10 @@ Facebook Title/Hook Options
 
 
 class WildlifePhotoPostTests(unittest.TestCase):
-    def _photo(self, path, width=1200, height=900):
+    def _photo(self, path, suffix="001", width=1200, height=900):
         return {
-            "asset_id": "still-001", "provider": "Photographer",
-            "source_id": "photo-source-001", "source_url": "https://example.org/photo",
+            "asset_id": f"still-{suffix}", "provider": "Photographer",
+            "source_id": f"photo-source-{suffix}", "source_url": f"https://example.org/photo/{suffix}",
             "species_scientific_name": "Panthera leo", "habitat": "African savanna",
             "observed_behavior": "Adult lion resting in shade",
             "rights_license": "Written commercial-use licence",
@@ -125,9 +125,9 @@ class WildlifePhotoPostTests(unittest.TestCase):
             "alt_text": "Adult lion resting beneath an acacia tree",
         }
 
-    def _post(self):
+    def _post(self, suffix="001"):
         return {
-            "post_id": "PHOTO-001", "photo_asset_id": "still-001",
+            "post_id": f"PHOTO-{suffix}", "photo_asset_id": f"still-{suffix}",
             "beats": [
                 {"label": label, "copy": f"Evidence-based beat {index}.", "on_screen_text": "REAL BIOLOGY"}
                 for index, label in enumerate((
@@ -156,9 +156,11 @@ class WildlifePhotoPostTests(unittest.TestCase):
             os.makedirs(os.path.join(root, "approved_media"))
             image_path = os.path.join(root, "approved_media", "lion.jpg")
             Image.new("RGB", (1200, 900)).save(image_path, format="JPEG")
+            Image.new("RGB", (1200, 900)).save(os.path.join(root, "approved_media", "lion-2.jpg"), format="JPEG")
             photo = self._photo("approved_media/lion.jpg")
-            self.assertEqual(validate_photo_records([photo], root), [])
-            self.assertEqual(validate_educational_photo_posts([self._post()], [photo]), [])
+            photo2 = self._photo("approved_media/lion-2.jpg", suffix="002")
+            self.assertEqual(validate_photo_records([photo, photo2], root), [])
+            self.assertEqual(validate_educational_photo_posts([self._post(), self._post("002")], [photo, photo2]), [])
 
     def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
         import tempfile
