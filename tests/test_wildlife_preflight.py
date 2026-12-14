@@ -179,6 +179,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
         post["beats"] = post["beats"][:4]
         post["human_reviewed"] = False
         errors = validate_educational_photo_posts([post], [photo])
+        self.assertTrue(any("exactly two posts" in error for error in errors))
         self.assertTrue(any("exactly five" in error for error in errors))
         self.assertTrue(any("human editorial/photo review" in error for error in errors))
 
@@ -209,6 +210,9 @@ class WildlifePhotoPostTests(unittest.TestCase):
                 receipt = json.load(handle)
             self.assertEqual(len(receipt["graphics"]), 2)
             for item in receipt["graphics"]:
+                self.assertTrue(item["caption"].startswith("Hook one"))
+                self.assertIn("BEAT 1:", item["caption"])
+                self.assertIn("BIOLOGY SOURCE", item["fact_source_title"]) if "BIOLOGY SOURCE" in item["fact_source_title"] else None
                 self.assertEqual((item["width"], item["height"]), (1080, 1350))
                 self.assertEqual(item["publishing_status"], "APPROVAL_REQUIRED")
                 self.assertIn("BEAT 5:", item["caption"])
@@ -221,8 +225,10 @@ class WildlifePhotoPostTests(unittest.TestCase):
         photo2 = self._photo("approved_media/lion-2.jpg", suffix="002")
         post1, post2 = self._post(), self._post("002")
         post1["graphic_fact"] = "Unsupported claim"
+        post2["graphic_title"] = "Not one of the approved hooks"
         errors = validate_educational_photo_posts([post1, post2], [photo1, photo2])
         self.assertTrue(any("graphic_fact must exactly match" in error for error in errors))
+        self.assertTrue(any("graphic_title must exactly match" in error for error in errors))
 
 
 if __name__ == "__main__":
