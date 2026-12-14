@@ -766,6 +766,11 @@ def prepare_wildlife_documentary_package(
             "rights_holder": asset["rights_holder"],
             "attribution": asset["attribution"],
         })
+    available_seconds = sum(float(item.get("duration_seconds", 0)) for item in selected_footage)
+    if available_seconds < 480:
+        errors.append(
+            f"Documentary requires at least 480 seconds of distinct approved source footage; found {available_seconds:g} seconds."
+        )
     if errors:
         raise ValueError("Wildlife documentary preflight failed: " + " | ".join(errors))
 
