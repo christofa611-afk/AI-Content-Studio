@@ -89,46 +89,47 @@ class WildlifePreflightTests(unittest.TestCase):
         self.assertTrue(any("Unsaturated Angle" in item for item in errors))
 
     def test_accepts_five_beat_script_with_three_hooks(self):
-        script = """
-Unsaturated Angle: A
-| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
-| 0:00–0:04 | BEAT 1 [VISUAL CUE] [ON-SCREEN TEXT] [SOURCED BIOLOGY] | Narration line one. |
-| 0:04–0:08 | BEAT 2 [VISUAL CUE] [ON-SCREEN TEXT] [TACTICAL ADVANTAGE] | Narration line two. |
-| 0:08–0:12 | BEAT 3 [VISUAL CUE] [ON-SCREEN TEXT] [DOCUMENTED RESPONSE] | Narration line three. |
-| 0:12–0:16 | BEAT 4 [VISUAL CUE] [ON-SCREEN TEXT] [VERIFIED OUTCOME] | Narration line four. |
-| 0:16–0:20 | BEAT 5 [VISUAL CUE] [ON-SCREEN TEXT] [ECOSYSTEM LINK] | Narration line five. |
-**BEAT 1: The Cold-Open Clash & Biological Paradox**
-**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
-**BEAT 3: The Escalation / Predator Counter-Move**
-**BEAT 4: The Verifiable Climax & Resolution**
-**BEAT 5: The Ecosystem Loop & Follow Hook**
-Facebook Title/Hook Options
-- Hook one
-- Hook two
-- Hook three
-"""
-        self.assertEqual(validate_script_text(script), [])
+        self.assertEqual(validate_script_text(self._valid_timed_five_beat_script()), [])
 
     def _valid_timed_five_beat_script(self):
-        return """
-Unsaturated Angle: B
-| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
-| --- | --- | --- |
-| 00:00 | BEAT 1 [VISUAL CUE] lion and prey [ON-SCREEN TEXT] [OPENING PARADOX] | A documented opening. |
-| 00:04 | BEAT 2 [VISUAL CUE] close-up [ON-SCREEN TEXT] [TACTICAL ADVANTAGE] | The verified mechanism. |
-| 00:08 | BEAT 3 [VISUAL CUE] response [ON-SCREEN TEXT] [COUNTER MOVE] | The documented response. |
-| 00:12 | BEAT 4 [VISUAL CUE] outcome [ON-SCREEN TEXT] [VERIFIED RESOLUTION] | The sourced resolution. |
-| 00:16 | BEAT 5 [VISUAL CUE] ecosystem [ON-SCREEN TEXT] [ECOSYSTEM LINK] | The evidence-based follow hook. |
-**BEAT 1: The Cold-Open Clash & Biological Paradox**
-**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
-**BEAT 3: The Escalation / Predator Counter-Move**
-**BEAT 4: The Verifiable Climax & Resolution**
-**BEAT 5: The Ecosystem Loop & Follow Hook**
-Facebook Title/Hook Options
-- Hook one
-- Hook two
-- Hook three
-"""
+        lines = [
+            "Unsaturated Angle: B",
+            "| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |",
+            "| --- | --- | --- |",
+        ]
+        for index in range(96):
+            seconds = index * 5
+            beat = 1 if seconds < 15 else 2 if seconds < 90 else 3 if seconds < 150 else 4 if seconds < 470 else 5
+            lines.append(
+                f"| {seconds // 60:02}:{seconds % 60:02} | BEAT {beat} [VISUAL CUE] lion and prey "
+                f"[ON-SCREEN TEXT] [VERIFIED BIOLOGY] | The documented animals use their habitat to survive. |"
+            )
+        lines.extend([
+            "**BEAT 1: The Cold-Open Clash & Biological Paradox**",
+            "**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**",
+            "**BEAT 3: The Escalation / Predator Counter-Move**",
+            "**BEAT 4: The Verifiable Climax & Resolution**",
+            "**BEAT 5: The Ecosystem Loop & Follow Hook**",
+            "Facebook Title/Hook Options",
+            "- Hook one",
+            "- Hook two",
+            "- Hook three",
+        ])
+        return "\n".join(lines)
+
+    def test_rejects_beat_marker_outside_its_reference_time_window(self):
+        script = self._valid_timed_five_beat_script().replace(
+            "00:15 | BEAT 2", "00:10 | BEAT 2", 1
+        )
+        errors = validate_script_text(script)
+        self.assertTrue(any("outside its required timeline window" in item for item in errors))
+
+    def test_rejects_story_beats_moving_backwards_in_timeline(self):
+        script = self._valid_timed_five_beat_script().replace(
+            "BEAT 3 [VISUAL CUE]", "BEAT 2 [VISUAL CUE]", 1
+        )
+        errors = validate_script_text(script)
+        self.assertTrue(any("keep the five story beats in order" in item for item in errors))
 
     def test_rejects_missing_beat_marker_in_timed_rows(self):
         script = self._valid_timed_five_beat_script().replace("BEAT 3 [VISUAL CUE]", "[VISUAL CUE]")
