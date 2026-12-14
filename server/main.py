@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 import asyncio
 import hmac
 
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,7 +26,6 @@ from server.core.security import (
 )
 
 if LEGACY_LOCAL_RUNTIME_ENABLED:
-    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from server.routers import (
         generation, publish, tools, brand, studio,
         campaigns, videofx, explainer, social, style, timeline, intelligence,
