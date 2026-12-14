@@ -6,10 +6,15 @@ import { apiFetch, API_BASE_URL } from "@/lib/api";
 type IntegrationStatus = {
   publishing_platform: string;
   scheduler: string;
+  buffer_client_available: boolean;
   buffer_api_key_present: boolean;
+  buffer_organization_id_present: boolean;
   facebook_channel_id_present: boolean;
-  integration_implemented: boolean;
+  draft_creation_enabled: boolean;
+  live_connection_verified: boolean;
+  scheduled_publishing_enabled: boolean;
   publishing_enabled: boolean;
+  drive_archive_verification_available: boolean;
   approval_required: boolean;
 };
 
@@ -61,8 +66,20 @@ export default function PublishPage() {
               <dd className="mt-1 text-sm text-white">{status.buffer_api_key_present ? "Yes" : "No"}</dd>
             </div>
             <div>
+              <dt className="text-xs text-zinc-500">Buffer organization ID present</dt>
+              <dd className="mt-1 text-sm text-white">{status.buffer_organization_id_present ? "Yes" : "No"}</dd>
+            </div>
+            <div>
               <dt className="text-xs text-zinc-500">Facebook channel ID present on this server</dt>
               <dd className="mt-1 text-sm text-white">{status.facebook_channel_id_present ? "Yes" : "No"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-zinc-500">Buffer draft creation configured</dt>
+              <dd className="mt-1 text-sm text-white">{status.draft_creation_enabled ? "Yes" : "No"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-zinc-500">Live Buffer API connection verified</dt>
+              <dd className="mt-1 text-sm text-white">{status.live_connection_verified ? "Yes" : "No"}</dd>
             </div>
           </dl>
         ) : null}
@@ -71,9 +88,11 @@ export default function PublishPage() {
       <section className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-5">
         <h2 className="text-sm font-semibold text-amber-200">Scheduling is deliberately disabled</h2>
         <p className="mt-2 text-sm leading-6 text-zinc-300">
-          The repository does not yet contain a verified Buffer publishing integration or a
-          cloud execution runtime that satisfies the zero-budget and Google Drive requirements.
-          No content can be scheduled from this screen. Human approval remains mandatory.
+          The repository now contains a Facebook-only Buffer API client and a guarded draft path.
+          No live Buffer API credentials have been connected to this server. Draft creation is
+          available only after credentials are configured; scheduling remains disabled until a
+          Drive integration independently verifies the archived master. This screen does not
+          publish or schedule posts. Human approval remains mandatory.
         </p>
       </section>
 
