@@ -1193,4 +1193,5 @@ def prepare_wildlife_documentary_package(
     }
     output_path = os.path.join(root, "wildlife_documentary_package.json")
     with open(output_path, "w", encoding="utf-8") as handle:
-        json.dump({"documentaries": [package], "publishing_status": "APPROVAL_REQUIRED"},
+        json.dump({"documentaries": [package], "publishing_status": "APPROVAL_REQUIRED"}, handle, indent=2)
+    return output_path
