@@ -115,7 +115,7 @@ Facebook Title/Hook Options
 
 
 class WildlifePhotoPostTests(unittest.TestCase):
-    def _photo(self, path, suffix="001", width=1200, height=900):
+    def _photo(self, path, suffix="001", width=1800, height=1200):
         return {
             "asset_id": f"still-{suffix}", "provider": "Photographer",
             "source_id": f"photo-source-{suffix}", "source_url": f"https://example.org/photo/{suffix}",
@@ -159,8 +159,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "approved_media"))
             image_path = os.path.join(root, "approved_media", "lion.jpg")
-            Image.new("RGB", (1200, 900)).save(image_path, format="JPEG")
-            Image.new("RGB", (1200, 900)).save(os.path.join(root, "approved_media", "lion-2.jpg"), format="JPEG")
+            Image.new("RGB", (1800, 1200)).save(image_path, format="JPEG")
+            Image.new("RGB", (1800, 1200)).save(os.path.join(root, "approved_media", "lion-2.jpg"), format="JPEG")
             photo = self._photo("approved_media/lion.jpg")
             photo2 = self._photo("approved_media/lion-2.jpg", suffix="002")
             self.assertEqual(validate_photo_records([photo, photo2], root), [])
@@ -190,7 +190,7 @@ class WildlifePhotoPostTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "approved_media"))
             for name in ("lion.jpg", "lion-2.jpg"):
-                Image.new("RGB", (1200, 900)).save(os.path.join(root, "approved_media", name), format="JPEG")
+                Image.new("RGB", (1800, 1200)).save(os.path.join(root, "approved_media", name), format="JPEG")
             photos = [self._photo("approved_media/lion.jpg"), self._photo("approved_media/lion-2.jpg", suffix="002")]
             manifest = {"photos": photos, "posts": [self._post(), self._post("002")]}
             path = os.path.join(root, "wildlife_photo_manifest.json")
