@@ -92,18 +92,16 @@ class WildlifePreflightTests(unittest.TestCase):
         script = """
 Unsaturated Angle: A
 | Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
-| 0:00–0:04 | [VISUAL CUE] [ON-SCREEN TEXT] [SOURCED BIOLOGY] | Narration line one. |
-| 0:04–0:08 | [VISUAL CUE] [ON-SCREEN TEXT] [TACTICAL ADVANTAGE] | Narration line two. |
+| 0:00–0:04 | BEAT 1 [VISUAL CUE] [ON-SCREEN TEXT] [SOURCED BIOLOGY] | Narration line one. |
+| 0:04–0:08 | BEAT 2 [VISUAL CUE] [ON-SCREEN TEXT] [TACTICAL ADVANTAGE] | Narration line two. |
+| 0:08–0:12 | BEAT 3 [VISUAL CUE] [ON-SCREEN TEXT] [DOCUMENTED RESPONSE] | Narration line three. |
+| 0:12–0:16 | BEAT 4 [VISUAL CUE] [ON-SCREEN TEXT] [VERIFIED OUTCOME] | Narration line four. |
+| 0:16–0:20 | BEAT 5 [VISUAL CUE] [ON-SCREEN TEXT] [ECOSYSTEM LINK] | Narration line five. |
 **BEAT 1: The Cold-Open Clash & Biological Paradox**
-[VISUAL CUE] [ON-SCREEN TEXT] 0:00
 **BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
-[VISUAL CUE] [ON-SCREEN TEXT] 0:15
 **BEAT 3: The Escalation / Predator Counter-Move**
-[VISUAL CUE] [ON-SCREEN TEXT] 1:30
 **BEAT 4: The Verifiable Climax & Resolution**
-[VISUAL CUE] [ON-SCREEN TEXT] 2:30
 **BEAT 5: The Ecosystem Loop & Follow Hook**
-[VISUAL CUE] [ON-SCREEN TEXT] 3:15
 Facebook Title/Hook Options
 - Hook one
 - Hook two
@@ -297,7 +295,8 @@ class WildlifeDocumentaryTests(unittest.TestCase):
         for index in range(96):
             seconds = index * 5
             timestamp = f"{seconds // 60:02}:{seconds % 60:02}"
-            beat_marker = "BEAT 5 " if seconds >= 470 else ""
+            beat_number = (1 if seconds < 15 else 2 if seconds < 90 else 3 if seconds < 150 else 4 if seconds < 470 else 5)
+            beat_marker = f"BEAT {beat_number} "
             script_lines.append(
                 f"| {timestamp} | {beat_marker}[VISUAL CUE] African lion in savanna "
                 f"[ON-SCREEN TEXT] [REAL FIELD EVIDENCE] | "
