@@ -32,7 +32,7 @@ The five-beat order applies to all formats, but timing and word count must fit t
 For narrated video scripts, output a three-column table:
 **Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration**
 
-Every 1–2 spoken sentences need a specific [VISUAL CUE]. The visual must identify the exact species, habitat, behaviour, or anatomical close-up required. Plan a visible change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each with a concise 2–4-word hook, number, or anatomical label. Callouts must be accurate and readable with sound off.
+Every 1–2 spoken sentences need a specific [VISUAL CUE]. The visual must identify the exact species, habitat, behaviour, or anatomical close-up required. Plan a visible change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each with a concise 2–4-word hook, number, or anatomical label. Callouts must be accurate and readable with sound off. In the documentary timeline table, label the corresponding visual rows explicitly as BEAT 1 through BEAT 5; beat headings outside the table do not count as timed coverage. Each row must have exactly three populated columns, a strictly increasing mm:ss timestamp, a specific visual cue, a 2–4-word callout, and spoken narration.
 
 Every script package must also state:
 - the exact **Unsaturated Angle (A, B, or C)** fused with the predator/prey story;
