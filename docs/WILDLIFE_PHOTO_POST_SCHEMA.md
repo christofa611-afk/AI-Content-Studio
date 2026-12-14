@@ -4,7 +4,7 @@ This workflow is part of the Nature Frontiers SA wildlife mode. It accepts real 
 
 ## File and activation
 
-Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast_script.txt`. Set `GENERATE_WILDLIFE_PHOTO_POSTS` to `true` to require this workflow during a pipeline run. If the manifest exists, the workflow runs even when the toggle is false. If the toggle is true and the manifest is missing, the run fails closed.
+Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast_script.txt`. Each daily photo batch must contain exactly two posts using two different approved still photographs. Set `GENERATE_WILDLIFE_PHOTO_POSTS` to `true` to require this workflow during a pipeline run. If the manifest exists, the workflow runs even when the toggle is false. If the toggle is true and the manifest is missing, the run fails closed.
 
 ## Required JSON structure
 
