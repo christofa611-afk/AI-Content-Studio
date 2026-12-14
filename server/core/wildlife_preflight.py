@@ -1016,7 +1016,64 @@ def prepare_wildlife_documentary_package(
         footage_ids = []
     if len(set(footage_ids)) != len(footage_ids):
         errors.append("Documentary footage_asset_ids must be unique; do not loop or repeat filler clips.")
+
+    timeline = []
+    parsed_rows = []
+    for row_number, row in enumerate(table_rows, start=1):
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        if len(cells) != 3:
+            continue
+        timestamp_match = re.fullmatch(r"(\d{1,2}):([0-5]\d)", cells[0])
+        asset_match = re.search(r"\[ASSET:\s*([A-Za-z0-9][A-Za-z0-9_.-]*)\s*\]", cells[1], re.IGNORECASE)
+        source_match = re.search(r"\[SOURCE IN:\s*(\d{1,2}):([0-5]\d)\s*\]", cells[1], re.IGNORECASE)
+        if not timestamp_match or not asset_match or not source_match:
+            continue
+        start_seconds = int(timestamp_match.group(1)) * 60 + int(timestamp_match.group(2))
+        source_in_seconds = int(source_match.group(1)) * 60 + int(source_match.group(2))
+        parsed_rows.append({
+            "row_number": row_number,
+            "start_seconds": start_seconds,
+            "asset_id": asset_match.group(1),
+            "source_in_seconds": source_in_seconds,
+            "visual_cue": cells[1],
+            "on_screen_text": re.search(
+                r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", cells[1], re.IGNORECASE
+            ).group(1) if re.search(
+                r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", cells[1], re.IGNORECASE
+            ) else "",
+            "spoken_narration": cells[2],
+        })
+    for index, row in enumerate(parsed_rows):
+        next_start = (
+            parsed_rows[index + 1]["start_seconds"]
+            if index + 1 < len(parsed_rows) else 480
+        )
+        duration_seconds = next_start - row["start_seconds"]
+        if duration_seconds <= 0:
+            errors.append(f"Documentary timeline row {row['row_number']} has no positive duration.")
+            continue
+        if row["asset_id"] not in footage_ids:
+            errors.append(
+                f"Documentary timeline row {row['row_number']} references unselected footage '{row['asset_id']}'."
+            )
+        timeline.append({
+            "start_seconds": row["start_seconds"],
+            "duration_seconds": duration_seconds,
+            "asset_id": row["asset_id"],
+            "source_in_seconds": row["source_in_seconds"],
+            "visual_cue": row["visual_cue"],
+            "on_screen_text": row["on_screen_text"],
+            "spoken_narration": row["spoken_narration"],
+        })
+    if not timeline or timeline[0]["start_seconds"] != 0:
+        errors.append("Documentary footage mapping must begin at 00:00.")
+    if timeline and timeline[-1]["start_seconds"] + timeline[-1]["duration_seconds"] != 480:
+        errors.append("Documentary footage mapping must end at exactly 08:00.")
+    if set(item["asset_id"] for item in timeline) != set(footage_ids):
+        errors.append("Every selected footage_asset_id must be mapped to at least one timed visual row, with no unused clips.")
+
     selected_footage = []
+    actual_media_by_id = {}
     for asset_id in footage_ids:
         asset = footage_by_id.get(asset_id)
         if asset is None:
@@ -1027,7 +1084,7 @@ def prepare_wildlife_documentary_package(
             errors.append(f"Documentary footage '{asset_id}' is missing or outside the workspace.")
             continue
         try:
-            validate_video_file(media_path, asset)
+            actual_media_by_id[asset_id] = validate_video_file(media_path, asset)
         except Exception as exc:
             errors.append(f"Documentary footage '{asset_id}' failed actual media validation ({exc}).")
             continue
@@ -1046,7 +1103,16 @@ def prepare_wildlife_documentary_package(
             "rights_holder": asset["rights_holder"],
             "attribution": asset["attribution"],
         })
-    available_seconds = sum(float(item.get("duration_seconds", 0)) for item in selected_footage)
+    for item in timeline:
+        actual = actual_media_by_id.get(item["asset_id"])
+        if actual and item["source_in_seconds"] + item["duration_seconds"] > actual["duration_seconds"] + 0.001:
+            errors.append(
+                f"Timeline row at {item['start_seconds']}s exceeds the actual duration of footage '{item['asset_id']}'."
+            )
+    available_seconds = sum(
+        actual_media_by_id[item["asset_id"]]["duration_seconds"]
+        for item in selected_footage if item["asset_id"] in actual_media_by_id
+    )
     if available_seconds < 480:
         errors.append(
             f"Documentary requires at least 480 seconds of distinct approved source footage; found {available_seconds:g} seconds."
@@ -1066,6 +1132,7 @@ def prepare_wildlife_documentary_package(
         "script_sha256": hashlib.sha256(Path(script_real).read_bytes()).hexdigest(),
         "manifest_sha256": hashlib.sha256(Path(manifest_real).read_bytes()).hexdigest(),
         "footage": selected_footage,
+        "timeline": timeline,
         "claims": claims,
         "human_reviewed": True,
         "rights_reviewed": True,
