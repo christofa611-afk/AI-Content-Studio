@@ -1,3 +1,9 @@
+> **LEGACY DOCUMENT — NOT THE ACTIVE PRODUCTION BRIEF**
+>
+> This source-footage standard is retained only for historical context and legacy test compatibility. It is superseded by [docs/PRODUCTION_RULES.md](PRODUCTION_RULES.md) and [docs/ARCHITECTURE_DECISION_AI_WILDLIFE.md](ARCHITECTURE_DECISION_AI_WILDLIFE.md). Do not implement the original-footage-only, local-file, or legacy cadence instructions below for the active project. The active project uses AI-generated wildlife reconstructions, three daily Reels, two daily AI-generated educational image posts, one weekly eight-minute documentary, Facebook only, and Buffer only.
+
+---
+
 # Nature Frontiers SA — Wildlife Production Standard
 
 This standard applies to every Nature Frontiers SA content package. The five-beat story spine is mandatory. YouTube is out of scope.
