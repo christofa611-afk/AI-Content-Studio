@@ -37,3 +37,7 @@ def test_wildlife_prompt_keeps_five_beats_and_requested_narrator(format_name, le
         assert beat in prompt
     assert prompt.count("Facebook Title/Hook Options") == 1
     assert "exactly three high-curiosity title/thumbnail options" in prompt
+    assert "For the 8-minute documentary only" in prompt
+    assert "[ASSET: UNASSIGNED] [SOURCE IN: UNASSIGNED]" in prompt
+    assert "Never invent asset IDs or source in-points" in prompt
+    assert "Do not alter the five-beat story" in prompt
