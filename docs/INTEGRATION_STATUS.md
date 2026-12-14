@@ -9,7 +9,7 @@
 - That path is not the controlling production route for the current AI-generated brief.
 - `server/core/ai_wildlife_contract.py` now adds a separate fail-closed contract for the requested AI-generated cadence, source-backed claims, AI disclosure, human review, Facebook-only/Buffer-only destination, Drive master retention, and delayed cleanup.
 - `server/core/agnes_video.py` adds a hosted Agnes AI video adapter using the documented free/default model endpoint. Its tests are mocked; no real API key or generation call has been used.
-- `server/core/buffer_facebook.py` adds Buffer media upload, Facebook draft creation, and approval-gated custom scheduling. Its tests are mocked; no live Buffer API key is connected.
+- `server/core/buffer_facebook.py` adds Buffer media upload and Facebook draft creation. Its scheduling method now fails closed because the repository has no trusted human-approval store or independent Drive archive verifier. Its tests are mocked; no live Buffer API key is connected.
 - Legacy footage/photo validators remain available for their existing tests and are not evidence that the new AI media path exists.
 - All YouTube publishing routes, OAuth routes, the URL downloader, and the yt-dlp dependency have been removed or disabled. The remaining URL-based clipper/director routes are not mounted. The old stock/paid renderer fails closed; the Pixabay B-roll tool and stock B-roll overlay path have been removed. Packaging, retention and publishing tools are scoped to Facebook/Buffer.
 - This reconciliation is a policy/validation layer only; it does not generate or render media.
@@ -30,7 +30,7 @@ The Google Drive ChatGPT connector is disabled by administrator policy in this e
 
 ## 4. Buffer / Facebook
 
-**Status: ACCOUNT VERIFIED; GUARDED CLIENT IMPLEMENTED; LIVE CONNECTION NOT VERIFIED.**
+**Status: CONNECTED CHATGPT BUFFER ACCOUNT VERIFIED READ-ONLY; REPOSITORY API CLIENT NOT LIVE-CONNECTED.**
 
 Verified through the connected Buffer account:
 - The organization has a Free plan and a limit of 10 scheduled posts per channel.
@@ -39,9 +39,9 @@ Verified through the connected Buffer account:
 - Buffer's API is available on the Free plan and supports Facebook post creation. The repository's direct social OAuth/publishing endpoints have now been removed; its UI is Facebook/Buffer-only and remains scheduling-disabled until a server-side Buffer integration is implemented and tested with approved assets.
 - Buffer is the only permitted scheduler. No posts were created, scheduled, or published in this checkpoint.
 
-The cadence requires five daily items plus one weekly documentary (36 content items per seven-day cycle). A rolling queue is required because the connected Free plan permits only 10 scheduled posts at a time. The existing schedule must be revised only after the user approves the times. No queue changes were made. The Buffer account connected to ChatGPT is not the same as a Buffer API credential installed in this repository's server.
+The cadence requires five daily items plus one weekly documentary (36 content items per seven-day cycle). A rolling queue is required because the connected Free plan permits only 10 scheduled posts at a time. The existing schedule must be revised only after the user approves the times. No queue changes were made. The ChatGPT Buffer connection was successfully queried read-only: the Nature Frontiers SA Facebook Page is connected and not disconnected. This proves the ChatGPT-to-Buffer account connection, not the repository server's API-key connection. The repository still has no Buffer API credential.
 
-A server-side Buffer GraphQL/TUS client is now present in `server/core/buffer_facebook.py`. It supports media upload, Facebook Reel/image draft creation, and custom-time scheduling behind required approval and Drive-file-ID checks. Tests use mocked responses only. No Buffer API key has been added to repository secrets or server environment; no live upload, draft, schedule, or publication has been performed. The UI remains disabled. The client requires a Drive file ID but cannot independently verify the file/hash; that must be supplied by a real Drive archiver.
+A server-side Buffer GraphQL/TUS client is now present in `server/core/buffer_facebook.py`. It supports media upload, Facebook Reel/image draft creation, and custom-time scheduling behind required approval and Drive-file-ID checks. Tests use mocked responses only. No Buffer API key has been added to repository secrets or server environment; no live upload, draft, schedule, or publication has been performed. The UI remains disabled. The client has no trusted approval-record verifier or Drive file/hash verifier. Scheduling remains disabled until both are implemented and tested against real services.
 
 ## 5. Real content production
 
