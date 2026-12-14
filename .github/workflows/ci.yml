@@ -31,8 +31,10 @@ jobs:
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            git stash push -m "generated npm lockfile" -- web/package-lock.json
             git fetch origin "${GITHUB_REF_NAME}"
             git rebase "origin/${GITHUB_REF_NAME}"
+            git stash pop
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add web/package-lock.json
