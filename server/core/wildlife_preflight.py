@@ -159,8 +159,12 @@ def validate_script_structure(script: Dict[str, Any]) -> List[str]:
 
 
 
-def validate_script_text(script_text: str) -> List[str]:
-    """Validate the five-beat documentary script and its timed three-column edit plan."""
+def validate_script_text(script_text: str, require_asset_mapping: bool = False) -> List[str]:
+    """Validate the five-beat documentary script and its timed three-column edit plan.
+
+    Production documentary rows can additionally require an explicit approved asset
+    ID and source in-point so each visual cue is tied to reviewed footage.
+    """
     import re
 
     if not isinstance(script_text, str) or not script_text.strip():
@@ -237,6 +241,11 @@ def validate_script_text(script_text: str) -> List[str]:
                 errors.append(f"Table row {row_number} time range must end after it starts.")
         visual_cell = cells[1]
         narration_cell = cells[2]
+        if require_asset_mapping:
+            if not re.search(r"\[ASSET:\s*[A-Za-z0-9][A-Za-z0-9_.-]*\s*\]", visual_cell, re.IGNORECASE):
+                errors.append(f"Table row {row_number} must map its visual cue to an approved [ASSET: id].")
+            if not re.search(r"\[SOURCE IN:\s*\d{1,2}:[0-5]\d\s*\]", visual_cell, re.IGNORECASE):
+                errors.append(f"Table row {row_number} must include a [SOURCE IN: mm:ss] footage in-point.")
         if not re.search(r"\[VISUAL CUE\]", visual_cell, re.IGNORECASE):
             errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
         callout = re.search(r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", visual_cell, re.IGNORECASE)
@@ -963,7 +972,7 @@ def prepare_wildlife_documentary_package(
     claims = manifest.get("claims", [])
     errors.extend(validate_footage_records(footage))
     errors.extend(validate_claim_records(claims))
-    errors.extend(validate_script_text(script_text))
+    errors.extend(validate_script_text(script_text, require_asset_mapping=True))
 
     table_rows = [
         line.strip() for line in script_text.splitlines()
