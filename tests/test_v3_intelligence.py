@@ -246,7 +246,7 @@ def test_local_audio_voice_detection():
     assert _detect_edge_voice("یہ ایک ٹیسٹ ہے") == "ur-PK-AsadNeural"
 
 
-def test_milestone1_groq_stock_media_health_and_secret_masking():
+def test_milestone1_groq_health_secret_masking_and_stock_disabled():
     from config import SENSITIVE_KEYS
     from server.core.stock_media import StockMediaEngine
 
@@ -266,10 +266,9 @@ def test_milestone1_groq_stock_media_health_and_secret_masking():
     ids = {c["id"] for c in health["checks"]}
     assert {"ollama", "edge_tts", "ffmpeg_gpu", "gemini", "groq", "pexels", "fal", "tavily"}.issubset(ids)
 
-    # Verify StockMediaEngine graceful no-key behavior
-    sm = StockMediaEngine(config={})
-    assert sm.search_pexels_videos("cyberpunk") == []
-    assert sm.generate_fal_image("neon city", "out.png") is False
+    # Stock and paid image-provider access is deliberately disabled for this project.
+    with pytest.raises(RuntimeError, match="disabled for this project"):
+        StockMediaEngine(config={})
 
 
 def test_milestone2_retention_simulator_and_autofix():
