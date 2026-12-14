@@ -1,0 +1,60 @@
+# Nature Frontiers SA — Wildlife Production Standard
+
+This standard applies to every Nature Frontiers SA content package. The five-beat story spine is mandatory. YouTube is out of scope.
+
+## Required story spine
+
+Every package must contain these five ordered beats:
+
+1. **BEAT 1: The Cold-Open Clash & Biological Paradox** — open on a documented high-tension predator/prey moment; introduce one verified biological mismatch or advantage with a sourced measurement; end with a question answerable from the documented outcome.
+2. **BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive** — explain the verified anatomy, sensory ability, hunting strategy, defence, or ecological mechanism. Identify the chosen unsaturated angle as A, B, or C. Keep the danger grounded in actual biology.
+3. **BEAT 3: The Escalation / Predator Counter-Move** — show a documented counter-strategy or ecological complication. Do not invent a chase, attack, reaction, or outcome.
+4. **BEAT 4: The Verifiable Climax & Resolution** — use documented field behaviour. Resolve the opening question only when the source record supports the resolution; do not manufacture suspense by withholding or changing facts.
+5. **BEAT 5: The Ecosystem Loop & Follow Hook** — end with a specific, evidence-grounded teaser for another predator/prey interaction in the same ecosystem. No generic engagement outro.
+
+## Format timing
+
+The supplied 0:00–3:25 beat timings are the reference timing for a 3–3.5-minute story:
+- Beat 1: 0:00–0:15
+- Beat 2: 0:15–1:30
+- Beat 3: 1:30–2:30
+- Beat 4: 2:30–3:15
+- Beat 5: final 10 seconds (reference total duration: 3:25)
+
+The five-beat order applies to all formats, but timing and word count must fit the output:
+- **15-second Reel:** compress all five beats into a micro-story; do not use the 450–520-word target.
+- **3–3.5-minute video:** use the reference timings and approximately 450–520 spoken words.
+- **8-minute documentary:** retain the same five-beat order, expand the evidence and ecological explanation, and reserve the final 10 seconds for Beat 5. Do not force the 3:25 timestamps onto an 8-minute edit.
+- **Text-led image post:** use the five-beat arc in concise caption/copy form; do not pretend a static image has video timestamps.
+
+## Script presentation
+
+For narrated video scripts, output a three-column table:
+**Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration**
+
+Every 1–2 spoken sentences need a specific [VISUAL CUE]. The visual must identify the exact species, habitat, behaviour, or anatomical close-up required. Plan a visible change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each with a concise 2–4-word hook, number, or anatomical label. Callouts must be accurate and readable with sound off.
+
+Every script package must also state:
+- the exact **Unsaturated Angle (A, B, or C)** fused with the predator/prey story;
+- three high-curiosity Facebook title/thumbnail hook options;
+- the evidence sources supporting biological claims and measurements;
+- footage source and rights/attribution records for every selected clip.
+
+## Evidence and footage gates
+
+- Use scientific species names in the footage record. Species, habitat, and observed behaviour must match the intended scene.
+- Record the original source URL and source ID, provider, rights licence, rights holder, and required attribution. A provider name alone is not a rights record.
+- Record each biological claim separately with a source title, evidence URL, exact claim, and an explicit human-reviewed confirmation that the source supports it.
+- Reject missing species, habitat, behaviour, evidence, or rights information. Do not silently substitute a similar species or generic wildlife clip.
+- Keep source footage IDs unique within a package; do not reuse a clip as filler.
+- Automated metadata checks do not prove visual species identity, behaviour, or scientific truth. A human/source review is still required before approval.
+- Never invent bite force, PSI, speed, decibels, temperature, body mass, or other measurements. Include a number only when the source and measurement context are recorded.
+
+## Production schedule
+
+The channel output targets remain:
+- two 15-second, 9:16 Reels per day;
+- two educational, text-led African wildlife image posts per day;
+- one 8-minute, 16:9 documentary per week.
+
+All assets must be original or appropriately licensed, educational, species-accurate, and reviewed before publishing. This standard does not authorize publishing, external credential use, paid services, local downloads, or deployment.
