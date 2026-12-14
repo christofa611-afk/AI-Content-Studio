@@ -8,7 +8,9 @@ from server.core.wildlife_preflight import (
     validate_photo_records,
     validate_educational_photo_posts,
     prepare_educational_photo_posts,
-    prepare_wildlife_reel_package,\n    validate_wildlife_reels,\n    write_wildlife_approval_queue,
+    prepare_wildlife_reel_package,
+    validate_wildlife_reels,
+    write_wildlife_approval_queue,
 )
 
 
