@@ -8,7 +8,7 @@ from server.core.wildlife_preflight import (
     validate_photo_records,
     validate_educational_photo_posts,
     prepare_educational_photo_posts,
-    render_educational_photo_graphics,
+    prepare_wildlife_reel_package,\n    validate_wildlife_reels,\n    write_wildlife_approval_queue,
 )
 
 
@@ -142,8 +142,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
             ],
             "unsaturated_angle": "A",
             "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
-            "graphic_title": "Hook one",
-            "graphic_fact": "A verified biological claim.",
+            "selected_hook": "Hook one",
+            "featured_fact": "A verified biological claim.",
             "claims": [{
                 "claim_id": "claim-1", "claim_text": "A verified biological claim.",
                 "source_title": "Field study", "evidence_url": "https://example.org/study",
@@ -184,51 +184,66 @@ class WildlifePhotoPostTests(unittest.TestCase):
         self.assertTrue(any("human editorial/photo review" in error for error in errors))
 
 
-    def test_renders_two_approved_real_photo_graphics_and_five_beat_captions(self):
-        import json
-        import os
-        import tempfile
+    def test_photo_package_is_original_image_only(self):
+        import json, os, tempfile
         from PIL import Image
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "approved_media"))
             for name in ("lion.jpg", "lion-2.jpg"):
-                Image.new("RGB", (1200, 900), (30, 90, 40)).save(
-                    os.path.join(root, "approved_media", name), format="JPEG"
-                )
-            photo1 = self._photo("approved_media/lion.jpg")
-            photo2 = self._photo("approved_media/lion-2.jpg", suffix="002")
-            manifest = {
-                "photos": [photo1, photo2],
-                "posts": [self._post(), self._post("002")],
-            }
-            manifest_path = os.path.join(root, "wildlife_photo_manifest.json")
-            with open(manifest_path, "w", encoding="utf-8") as handle:
-                json.dump(manifest, handle)
-            package_path = prepare_educational_photo_posts(manifest_path, root)
-            receipt_path = render_educational_photo_graphics(package_path, root)
-            with open(receipt_path, "r", encoding="utf-8") as handle:
-                receipt = json.load(handle)
-            self.assertEqual(len(receipt["graphics"]), 2)
-            for item in receipt["graphics"]:
-                self.assertTrue(item["caption"].startswith("Hook one"))
-                self.assertIn("BEAT 1:", item["caption"])
-                self.assertEqual(item["fact_source_title"], "Field study")
-                self.assertEqual(item["fact_evidence_url"], "https://example.org/study")
-                self.assertIn("Biology evidence:", item["caption"])
-                self.assertIn("https://example.org/study", item["caption"])
-                self.assertEqual((item["width"], item["height"]), (1080, 1350))
-                self.assertEqual(item["publishing_status"], "APPROVAL_REQUIRED")
-                self.assertIn("BEAT 5:", item["caption"])
-                self.assertTrue(os.path.isfile(os.path.join(root, item["graphic_path"])))
-                with Image.open(os.path.join(root, item["graphic_path"])) as rendered:
-                    self.assertEqual(rendered.size, (1080, 1350))
+                Image.new("RGB", (1200, 900)).save(os.path.join(root, "approved_media", name), format="JPEG")
+            photos = [self._photo("approved_media/lion.jpg"), self._photo("approved_media/lion-2.jpg", suffix="002")]
+            manifest = {"photos": photos, "posts": [self._post(), self._post("002")]}
+            path = os.path.join(root, "wildlife_photo_manifest.json")
+            with open(path, "w", encoding="utf-8") as handle: json.dump(manifest, handle)
+            output = prepare_educational_photo_posts(path, root)
+            with open(output, "r", encoding="utf-8") as handle: package = json.load(handle)
+            self.assertEqual(len(package["posts"]), 2)
+            self.assertTrue(package["posts"][0]["facebook_caption"].startswith("Hook one"))
+            self.assertIn("https://example.org/study", package["posts"][0]["facebook_caption"])
+            self.assertFalse(os.path.exists(os.path.join(root, "photo_graphics")))
+
+    def test_reel_validator_requires_two_15_second_reels(self):
+        labels = (
+            "BEAT 1: The Cold-Open Clash & Biological Paradox",
+            "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
+            "BEAT 3: The Escalation / Predator Counter-Move",
+            "BEAT 4: The Verifiable Climax & Resolution",
+            "BEAT 5: The Ecosystem Loop & Follow Hook",
+        )
+        lines = ("A lion moves.", "Its senses guide the hunt.", "The prey changes direction.",
+                 "Field evidence explains the outcome.", "Next, another savanna survival test.")
+        beats = [{"label": label, "spoken_narration": line, "visual_cues": ["approved footage"],
+                  "on_screen_text": ["REAL BIOLOGY"]} for label, line in zip(labels, lines)]
+        footage = [{"asset_id": "clip-1"}, {"asset_id": "clip-2"}]
+        reels = []
+        for i in (1, 2):
+            reels.append({"reel_id": f"R{i}", "target_duration_seconds": 15, "human_reviewed": True,
+                "unsaturated_angle": "A", "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
+                "selected_hook": "Hook one", "beats": beats, "footage_asset_ids": [f"clip-{i}"],
+                "claims": [{"claim_id": f"C{i}", "claim_text": "Lions have forward-facing eyes.",
+                    "source_title": "Field study", "evidence_url": "https://example.org/study", "supports_claim": True}],
+                "facebook_caption": "Hook one caption"})
+        self.assertEqual(validate_wildlife_reels(reels, footage), [])
+        self.assertTrue(validate_wildlife_reels(reels[:1], footage))
+
+    def test_approval_queue_references_original_photo_without_rendered_graphic(self):
+        import json, os, tempfile
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "photo.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"posts": [{"post_id": "P1", "photo_local_path": "approved_media/a.jpg",
+                    "photo_sha256": "abc", "facebook_caption": "caption", "photo_source": {}, "claims": []}]}, handle)
+            output = write_wildlife_approval_queue(root, path, None)
+            with open(output, "r", encoding="utf-8") as handle: queue = json.load(handle)
+            self.assertEqual(queue["queue"][0]["original_image_path"], "approved_media/a.jpg")
+            self.assertFalse(queue["publishing_performed"])
 
     def test_rejects_graphic_fact_not_present_in_evidence(self):
         photo1 = self._photo("approved_media/lion.jpg")
         photo2 = self._photo("approved_media/lion-2.jpg", suffix="002")
         post1, post2 = self._post(), self._post("002")
-        post1["graphic_fact"] = "Unsupported claim"
-        post2["graphic_title"] = "Not one of the approved hooks"
+        post1["featured_fact"] = "Unsupported claim"
+        post2["selected_hook"] = "Not one of the approved hooks"
         errors = validate_educational_photo_posts([post1, post2], [photo1, photo2])
         self.assertTrue(any("graphic_fact must exactly match" in error for error in errors))
         self.assertTrue(any("graphic_title must exactly match" in error for error in errors))
