@@ -44,7 +44,7 @@ The values above are an illustration of the required fields, not a real source o
 
 ## Script-to-footage mapping for the eight-minute documentary
 
-The three-column script format and five-beat story remain unchanged. Each documentary visual-cue cell must additionally include both production markers:
+The three-column script format and five-beat story remain unchanged. The script generator emits `UNASSIGNED` placeholders for these production markers; a human editor must replace them after selecting and reviewing real footage. The placeholders are intentionally rejected by documentary preflight until replaced with actual source references. Each documentary visual-cue cell must additionally include both production markers:
 
 - `[ASSET: unique-clip-id]` — the exact footage record to show for that visual cue.
 - `[SOURCE IN: mm:ss]` — the source clip in-point for that timeline segment.
