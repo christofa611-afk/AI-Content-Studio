@@ -74,6 +74,8 @@ def load_config(masked: bool = False):
         "FAL_IMAGE_MODEL": "fal-ai/flux/schnell",
         "ELEVENLABS_API_KEY": "",
         "LOCAL_FIRST_MODE": False,
+        "WILDLIFE_PRODUCTION_MODE": True,
+        "WILDLIFE_VIDEO_LENGTH": "3-3.5-minute",
         "ENABLE_LLM_CACHE": True,
         "API_BUDGET_CAP_USD": "",
         "WAVESPEED_API_KEY": "",
