@@ -634,7 +634,10 @@ class Pipeline:
                 concat_file = os.path.join(output_dir, "wildlife_approved_concat.txt")
                 with open(concat_file, "w", encoding="utf-8") as concat_handle:
                     for clip in approved_clips:
-                        concat_handle.write(f"file '{os.path.abspath(clip)}'\n")
+                        concat_path = os.path.abspath(clip)
+                        if any(character in concat_path for character in ("'", "\n", "\r", "\\")):
+                            raise ValueError("Wildlife clip path contains characters unsupported by the FFmpeg concat manifest.")
+                        concat_handle.write(f"file '{concat_path}'\n")
                 subprocess.run(
                     ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file,
                      "-c", "copy", bg_video_file],
