@@ -214,6 +214,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
                 self.assertIn("BEAT 1:", item["caption"])
                 self.assertEqual(item["fact_source_title"], "Field study")
                 self.assertEqual(item["fact_evidence_url"], "https://example.org/study")
+                self.assertIn("Biology evidence:", item["caption"])
+                self.assertIn("https://example.org/study", item["caption"])
                 self.assertEqual((item["width"], item["height"]), (1080, 1350))
                 self.assertEqual(item["publishing_status"], "APPROVAL_REQUIRED")
                 self.assertIn("BEAT 5:", item["caption"])
