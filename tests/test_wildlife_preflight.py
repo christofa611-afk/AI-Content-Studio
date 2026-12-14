@@ -126,7 +126,7 @@ class WildlifePreflightTests(unittest.TestCase):
 
     def test_rejects_story_beats_moving_backwards_in_timeline(self):
         script = self._valid_timed_five_beat_script().replace(
-            "BEAT 3 [VISUAL CUE]", "BEAT 2 [VISUAL CUE]", 1
+            "| 00:20 | BEAT 2", "| 00:20 | BEAT 1", 1
         )
         errors = validate_script_text(script)
         self.assertTrue(any("keep the five story beats in order" in item for item in errors))
