@@ -95,33 +95,16 @@ def test_tools_media_workspace_resolution():
         if os.path.exists(dummy_file):
             os.remove(dummy_file)
 
-def test_storyboard_master_render():
-    """Verifies AutonomousStudioOrchestrator.render_approved_storyboard produces an MP4 in workspace."""
+def test_legacy_storyboard_renderer_fails_closed():
+    """Prevents the old stock/fal/local renderer from running for this project."""
     from server.core.queue import create_job, save_stage_checkpoint
     from server.core.orchestrator import AutonomousStudioOrchestrator
 
-    job_id = create_job("Test Storyboard Render", job_type="plan")
-    mock_plan = {
-        "title": "Quantum Horizons",
-        "hook": "Quantum computing is here.",
-        "style": "Cinematic Documentary",
-        "scenes": [
-            {
-                "scene_number": 1,
-                "duration_estimate_sec": 3.0,
-                "speaker": "Host",
-                "narration": "Welcome to the future of quantum computing.",
-                "visual_description": "Futuristic quantum processor core",
-                "camera_framing": "Wide",
-                "locked": True
-            }
-        ]
-    }
-    save_stage_checkpoint(job_id, "storyboard", mock_plan)
-
-    orch = AutonomousStudioOrchestrator(job_id=job_id)
-    with patch("server.core.orchestrator.load_config", return_value={"GEMINI_API_KEY": "", "WAVESPEED_API_KEY": "", "PIXABAY_API_KEY": ""}):
-        out_mp4 = orch.render_approved_storyboard()
-    assert os.path.exists(out_mp4)
-    assert out_mp4.startswith("workspace/")
-    assert out_mp4.endswith("master_render.mp4")
+    job_id = create_job("Disabled Legacy Renderer", job_type="plan")
+    save_stage_checkpoint(job_id, "storyboard", {
+        "title": "Wildlife test",
+        "scenes": [{"scene_number": 1, "narration": "A factual wildlife explanation."}],
+    })
+    orchestrator = AutonomousStudioOrchestrator(job_id=job_id)
+    with pytest.raises(RuntimeError, match="legacy local/stock/fal renderer is disabled"):
+        orchestrator.render_approved_storyboard()
