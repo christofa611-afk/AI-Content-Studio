@@ -1,3 +1,9 @@
+> **LEGACY SCHEMA — NOT THE ACTIVE AI-GENERATION PIPELINE**
+>
+> This manifest describes the former local source-footage workflow. It is retained for legacy compatibility and historical tests only. It is superseded by [docs/PRODUCTION_RULES.md](PRODUCTION_RULES.md). Do not use it as the active visual-generation specification or add local downloads/FFmpeg processing to satisfy the current brief.
+
+---
+
 # Wildlife manifest required by the Nature Frontiers SA pipeline
 
 When \`WILDLIFE_PRODUCTION_MODE\` is enabled, the pipeline does not use generic AI-generated wildlife video or broad stock-search results. It assembles only local footage files listed in this manifest after metadata and evidence checks pass.
