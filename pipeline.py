@@ -634,7 +634,16 @@ class Pipeline:
                     json.dump({
                         "manifest_sha256": manifest_digest,
                         "script_sha256": script_digest,
-                        "approved_asset_ids": [asset["asset_id"] for asset in wildlife_package["footage"]],
+                        "approved_assets": [
+                            {
+                                "asset_id": asset["asset_id"],
+                                "local_path": asset["local_path"],
+                                "sha256": hashlib.sha256(
+                                    open(os.path.realpath(os.path.join(project_root, asset["local_path"])), "rb").read()
+                                ).hexdigest(),
+                            }
+                            for asset in wildlife_package["footage"]
+                        ],
                     }, receipt_handle, indent=2)
                 logging.info("Wildlife video assembled exclusively from manifest-approved footage.")
                 self.update_status(8, f"✅ {len(approved_clips)} approved clips", 1.0)
@@ -772,6 +781,16 @@ class Pipeline:
                     raise RuntimeError("Final wildlife render blocked: footage manifest changed after preflight.")
                 if assembly_receipt.get("script_sha256") != current_script_digest:
                     raise RuntimeError("Final wildlife render blocked: script changed after footage preflight.")
+                for approved_asset in assembly_receipt.get("approved_assets", []):
+                    approved_path = os.path.realpath(os.path.join(output_dir, approved_asset["local_path"]))
+                    if os.path.commonpath([os.path.realpath(output_dir), approved_path]) != os.path.realpath(output_dir):
+                        raise RuntimeError("Final wildlife render blocked: approved asset path escapes project workspace.")
+                    if not os.path.isfile(approved_path):
+                        raise RuntimeError(f"Final wildlife render blocked: approved clip is missing: {approved_asset['asset_id']}.")
+                    with open(approved_path, "rb") as approved_handle:
+                        current_asset_digest = hashlib.sha256(approved_handle.read()).hexdigest()
+                    if current_asset_digest != approved_asset.get("sha256"):
+                        raise RuntimeError(f"Final wildlife render blocked: approved clip changed: {approved_asset['asset_id']}.")
 
             if "Create Final Video" in steps_to_run and os.path.exists(final_video_file):
                 # If captions are enabled, force re-assembly so they get baked into the video
