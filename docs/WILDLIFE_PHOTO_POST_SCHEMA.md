@@ -33,6 +33,8 @@ Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast
       "post_id": "PHOTO-001",
       "photo_asset_id": "unique-still-id",
       "unsaturated_angle": "A",
+      "graphic_title": "One of the three approved Facebook hook options",
+      "graphic_fact": "Exact text of one factual claim listed below",
       "beats": [
         {
           "label": "BEAT 1: The Cold-Open Clash & Biological Paradox",
@@ -80,7 +82,7 @@ Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast
 }
 ```
 
-The example is a schema illustration, not a verified lion photograph, source, claim, licence, or story. Replace every value with actual reviewed evidence.
+The example is a schema illustration, not a verified lion photograph, source, claim, licence, or story. Replace every value with actual reviewed evidence. 
 
 ## Fail-closed checks
 
@@ -90,11 +92,14 @@ The example is a schema illustration, not a verified lion photograph, source, cl
 - Actual image dimensions must match the manifest.
 - Every post must point to a validated photo and contain exactly five beats in the mandatory order.
 - Every beat requires copy and a 2–4 word on-screen text callout.
+- Each daily batch contains exactly two posts, with two different approved still photographs and unique post IDs.
 - Each post labels Unsaturated Angle A, B, or C and supplies exactly three Facebook title/thumbnail hooks.
+- `graphic_title` must exactly match one of that post's three approved hooks.
+- `graphic_fact` must exactly match the text of one evidence-backed `claim_text`; the renderer will not invent or rewrite a biological fact.
 - Every factual claim needs an evidence URL and an explicit human-reviewed `supports_claim: true`.
 - Each post must carry `human_reviewed: true`. This is an attestation, not automated proof.
 
-On success the pipeline writes `educational_photo_posts.json`, including the still-photo SHA-256, source and rights metadata, five-beat copy, claim records, and `APPROVAL_REQUIRED` status. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
+On success the pipeline writes `educational_photo_posts.json`, including the still-photo SHA-256, source and rights metadata, five-beat copy, five-beat Facebook caption, selected headline, sourced graphic fact, claim records, and `APPROVAL_REQUIRED` status. It then renders two 1080×1350 PNG graphics into `photo_graphics/` and writes `educational_photo_graphics.json` with graphic hashes, source-photo hashes, captions, and `APPROVAL_REQUIRED` status. The original photograph is fitted inside the graphic without cropping or image synthesis; only typography and a solid information panel are added. The renderer stops if the source photograph changes after validation, text cannot fit legibly, or attribution cannot fit. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
 
 ## Relationship to the existing five-beat script
 
