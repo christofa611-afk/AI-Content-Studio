@@ -1,10 +1,4 @@
-"""LEGACY ONLY — stock footage and paid image-provider workflows are disabled.
-
-The active project requires original AI-generated wildlife visuals. Do not use
-Pexels, Pixabay, fal.ai, or this module in the production workflow.
-"""
-
-
+# LEGACY ONLY: stock footage and paid fal.ai image generation are disabled for this project.
 """
 server/core/stock_media.py
 
