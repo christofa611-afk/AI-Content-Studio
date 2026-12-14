@@ -458,177 +458,190 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
 
 
 
-def render_educational_photo_graphics(package_path: str, project_root: str) -> str:
-    """Render two 4:5 educational graphics from approved original photos; no image synthesis."""
+
+def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[Dict[str, Any]]) -> List[str]:
+    """Validate exactly two 15-second Reel briefs against approved original footage and claims."""
+    import re
+
+    errors: List[str] = []
+    reels, footage = list(reels), list(footage)
+    if len(reels) != 2:
+        errors.append("A daily Reel batch must contain exactly two Reels.")
+    footage_by_id = {item.get("asset_id"): item for item in footage if isinstance(item, dict)}
+    seen_ids = set()
+    for index, reel in enumerate(reels, start=1):
+        label = str(reel.get("reel_id") or f"Reel {index}")
+        reel_id = reel.get("reel_id")
+        if not isinstance(reel_id, str) or not reel_id.strip():
+            errors.append(f"{label}: reel_id is required.")
+        elif reel_id in seen_ids:
+            errors.append(f"{label}: duplicate reel_id.")
+        else:
+            seen_ids.add(reel_id)
+        if reel.get("target_duration_seconds") != 15:
+            errors.append(f"{label}: target_duration_seconds must be exactly 15.")
+        if reel.get("human_reviewed") is not True:
+            errors.append(f"{label}: human editorial/species/rights review is required.")
+        if reel.get("unsaturated_angle") not in ("A", "B", "C"):
+            errors.append(f"{label}: unsaturated_angle must be A, B, or C.")
+        hooks = reel.get("facebook_hook_options")
+        if not isinstance(hooks, list) or len(hooks) != 3 or not all(isinstance(x, str) and x.strip() for x in hooks):
+            errors.append(f"{label}: exactly three non-empty Facebook hook options are required.")
+        selected_hook = reel.get("selected_hook")
+        if not isinstance(selected_hook, str) or selected_hook not in (hooks if isinstance(hooks, list) else []):
+            errors.append(f"{label}: selected_hook must exactly match one approved hook.")
+        beats = reel.get("beats")
+        if not isinstance(beats, list) or len(beats) != 5:
+            errors.append(f"{label}: exactly five ordered beats are required.")
+        else:
+            errors.extend(f"{label}: {message}" for message in validate_script_structure({
+                "beats": beats,
+                "unsaturated_angle": reel.get("unsaturated_angle"),
+                "facebook_hook_options": hooks,
+            }))
+        narration = " ".join(
+            str(beat.get("spoken_narration", "")) for beat in beats if isinstance(beat, dict)
+        ) if isinstance(beats, list) else ""
+        word_count = len(re.findall(r"\b[\w’'-]+\b", narration))
+        if not 30 <= word_count <= 40:
+            errors.append(f"{label}: 15-second Reel narration must contain 30–40 spoken words; found {word_count}.")
+        asset_ids = reel.get("footage_asset_ids")
+        if not isinstance(asset_ids, list) or not asset_ids:
+            errors.append(f"{label}: at least one approved footage_asset_id is required.")
+        else:
+            for asset_id in asset_ids:
+                if asset_id not in footage_by_id:
+                    errors.append(f"{label}: footage asset '{asset_id}' is not in the approved footage manifest.")
+        claims = reel.get("claims")
+        if not isinstance(claims, list):
+            errors.append(f"{label}: claims must be a list.")
+        else:
+            errors.extend(f"{label}: {message}" for message in validate_claim_records(claims))
+        caption = reel.get("facebook_caption")
+        if not isinstance(caption, str) or not caption.strip():
+            errors.append(f"{label}: facebook_caption is required.")
+        elif selected_hook and not caption.startswith(selected_hook):
+            errors.append(f"{label}: Facebook caption must start with the selected approved hook.")
+    return errors
+
+
+def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
+    """Create a rights/evidence-traceable, approval-only package for two daily 15-second Reels."""
+    import hashlib
     import json
     import os
-    import re
-    import hashlib
-    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from pathlib import Path
 
     root = os.path.realpath(project_root)
-    package_real = os.path.realpath(package_path)
-    if os.path.commonpath([root, package_real]) != root or not os.path.isfile(package_real):
-        raise ValueError("Educational photo package must exist inside the project workspace.")
-    with open(package_real, "r", encoding="utf-8") as handle:
-        package = json.load(handle)
-    posts = package.get("posts", [])
-    if len(posts) != 2:
-        raise ValueError("Graphic rendering requires exactly two validated daily photo posts.")
+    manifest_real = os.path.realpath(manifest_path)
+    if os.path.commonpath([root, manifest_real]) != root:
+        raise ValueError("Wildlife Reel manifest must be inside the project workspace.")
+    if not os.path.isfile(manifest_real):
+        raise FileNotFoundError("Wildlife Reel manifest is missing.")
+    with open(manifest_real, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    footage = manifest.get("footage", [])
+    reels = manifest.get("reels", [])
+    errors = validate_footage_records(footage)
+    errors.extend(validate_wildlife_reels(reels, footage))
+    if errors:
+        raise ValueError("Wildlife Reel preflight failed: " + " | ".join(errors))
 
-    width, height = 1080, 1350
-    background = (18, 34, 27)
-    foreground = (250, 248, 238)
-    muted = (190, 205, 191)
-    accent = (221, 180, 91)
-    output_dir = os.path.join(root, "photo_graphics")
-    os.makedirs(output_dir, exist_ok=True)
-
-    font_candidates = (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-        "/Library/Fonts/Arial.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-    )
-    bold_candidates = (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
-        "/Library/Fonts/Arial Bold.ttf",
-        "C:/Windows/Fonts/arialbd.ttf",
-    )
-    regular_path = next((path for path in font_candidates if os.path.isfile(path)), None)
-    bold_path = next((path for path in bold_candidates if os.path.isfile(path)), regular_path)
-    if not regular_path:
-        raise RuntimeError("No supported TrueType font found; graphic rendering stopped rather than producing unreadable text.")
-
-    def file_sha256(path):
-        digest = hashlib.sha256()
-        with open(path, "rb") as handle:
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-        return digest.hexdigest()
-
-    def font(path, size):
-        return ImageFont.truetype(path, size=size)
-
-    def wrap(draw, text, selected_font, max_width):
-        words = str(text).split()
-        if not words:
-            return []
-        lines, current = [], words[0]
-        for word in words[1:]:
-            candidate = current + " " + word
-            if draw.textbbox((0, 0), candidate, font=selected_font)[2] <= max_width:
-                current = candidate
-            else:
-                lines.append(current)
-                current = word
-        lines.append(current)
-        return lines
-
-    def fit_lines(draw, text, max_width, max_height, start_size, min_size, line_gap=12, bold=True):
-        path = bold_path if bold else regular_path
-        for size in range(start_size, min_size - 1, -2):
-            selected = font(path, size)
-            lines = wrap(draw, text, selected, max_width)
-            line_height = max(draw.textbbox((0, 0), line, font=selected)[3] for line in lines) + line_gap
-            if len(lines) * line_height <= max_height:
-                return selected, lines, line_height
-        raise ValueError("Graphic text is too long to fit legibly; shorten the approved title or sourced fact.")
-
-    outputs = []
-    for post in posts:
-        photo_path = os.path.realpath(os.path.join(root, post["photo_local_path"]))
-        if os.path.commonpath([root, photo_path]) != root or not os.path.isfile(photo_path):
-            raise ValueError(f"{post['post_id']}: source photograph is missing or outside workspace.")
-        digest = hashlib.sha256()
-        with open(photo_path, "rb") as photo_handle:
-            for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != post["photo_sha256"]:
-            raise ValueError(f"{post['post_id']}: source photograph changed after approval.")
-        with Image.open(photo_path) as source:
-            source = ImageOps.exif_transpose(source).convert("RGB")
-            source.thumbnail((width - 80, 700), getattr(Image, "Resampling", Image).LANCZOS)
-            canvas = Image.new("RGB", (width, height), background)
-            photo_x = (width - source.width) // 2
-            photo_y = 40 + (700 - source.height) // 2
-            canvas.paste(source, (photo_x, photo_y))
-
-        draw = ImageDraw.Draw(canvas)
-        panel_top = 780
-        draw.rectangle((0, panel_top, width, height), fill=background)
-        draw.rectangle((64, panel_top + 28, 180, panel_top + 36), fill=accent)
-
-        species = post["photo_source"]["species_scientific_name"]
-        species_font = font(bold_path, 28)
-        draw.text((64, panel_top + 42), species, font=species_font, fill=accent)
-
-        title_font, title_lines, title_line_height = fit_lines(
-            draw, post["graphic_title"], width - 128, 170, 54, 36, 8, True
-        )
-        title_y = panel_top + 88
-        for line in title_lines:
-            draw.text((64, title_y), line, font=title_font, fill=foreground)
-            title_y += title_line_height
-
-        fact_font, fact_lines, fact_line_height = fit_lines(
-            draw, post["graphic_fact"], width - 128, 135, 32, 24, 8, False
-        )
-        fact_y = max(title_y + 12, panel_top + 270)
-        for line in fact_lines:
-            draw.text((64, fact_y), line, font=fact_font, fill=muted)
-            fact_y += fact_line_height
-
-        matching_claim = next(
-            claim for claim in post["claims"] if claim["claim_text"] == post["graphic_fact"]
-        )
-        source_font, source_lines, source_line_height = fit_lines(
-            draw, f"BIOLOGY SOURCE: {matching_claim['source_title']}",
-            width - 128, 48, 18, 14, 4, False
-        )
-        source_y = max(fact_y + 12, height - 150)
-        if source_y + len(source_lines) * source_line_height > height - 90:
-            raise ValueError(f"{post['post_id']}: evidence source title does not fit on the graphic.")
-        for line in source_lines:
-            draw.text((64, source_y), line, font=source_font, fill=accent)
-            source_y += source_line_height
-
-        attribution = post["photo_source"]["attribution"]
-        credit_font, credit_lines, credit_line_height = fit_lines(
-            draw, f"PHOTO: {attribution}", width - 128, 70, 20, 15, 5, False
-        )
-        credit_y = max(source_y + 8, height - 78)
-        if credit_y + len(credit_lines) * credit_line_height > height - 24:
-            raise ValueError(f"{post['post_id']}: photo attribution does not fit; shorten it without removing the rights holder.")
-        for line in credit_lines:
-            draw.text((64, credit_y), line, font=credit_font, fill=muted)
-            credit_y += credit_line_height
-
-        safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", str(post["post_id"])).strip("_")
-        output_path = os.path.join(output_dir, f"{safe_id}.png")
-        canvas.save(output_path, format="PNG", optimize=True)
-        outputs.append({
-            "post_id": post["post_id"],
-            "graphic_path": os.path.relpath(output_path, root).replace("\\", "/"),
-            "graphic_sha256": file_sha256(output_path),
-            "width": width,
-            "height": height,
-            "format": "PNG",
-            "source_photo_sha256": post["photo_sha256"],
-            "caption": post["facebook_caption"],
-            "fact_source_title": matching_claim["source_title"],
-            "fact_evidence_url": matching_claim["evidence_url"],
+    footage_by_id = {item["asset_id"]: item for item in footage}
+    prepared = []
+    for reel in reels:
+        selected_assets = []
+        for asset_id in reel["footage_asset_ids"]:
+            asset = footage_by_id[asset_id]
+            media_path = os.path.realpath(os.path.join(root, asset["local_path"]))
+            if os.path.commonpath([root, media_path]) != root or not os.path.isfile(media_path):
+                raise ValueError(f"{reel['reel_id']}: approved source clip is missing or outside the workspace.")
+            selected_assets.append({
+                "asset_id": asset_id,
+                "local_path": asset["local_path"],
+                "sha256": sha256_file(media_path),
+                "source_url": asset["source_url"],
+                "provider": asset["provider"],
+                "source_id": asset["source_id"],
+                "species_scientific_name": asset["species_scientific_name"],
+                "habitat": asset["habitat"],
+                "observed_behavior": asset["observed_behavior"],
+                "rights_license": asset["rights_license"],
+                "rights_holder": asset["rights_holder"],
+                "attribution": asset["attribution"],
+            })
+        prepared.append({
+            "reel_id": reel["reel_id"],
+            "target_duration_seconds": 15,
+            "aspect_ratio": "9:16",
+            "selected_hook": reel["selected_hook"],
+            "facebook_hook_options": reel["facebook_hook_options"],
+            "beats": reel["beats"],
+            "footage": selected_assets,
+            "claims": reel["claims"],
+            "facebook_caption": reel["facebook_caption"],
+            "unsaturated_angle": reel["unsaturated_angle"],
+            "human_reviewed": True,
             "publishing_status": "APPROVAL_REQUIRED",
+            "rendering_status": "NOT_RENDERED",
         })
+    output_path = os.path.join(root, "wildlife_reel_package.json")
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump({
+            "manifest_sha256": hashlib.sha256(Path(manifest_real).read_bytes()).hexdigest(),
+            "reels": prepared,
+            "publishing_status": "APPROVAL_REQUIRED",
+        }, handle, indent=2, ensure_ascii=False)
+    return output_path
 
-    render_receipt = {
-        "manifest_sha256": package["manifest_sha256"],
-        "graphics": outputs,
-        "publishing_status": "APPROVAL_REQUIRED",
-        "rendering_note": "Original photo fitted without crop or visual synthesis; text overlay only.",
-    }
-    receipt_path = os.path.join(root, "educational_photo_graphics.json")
-    with open(receipt_path, "w", encoding="utf-8") as handle:
-        json.dump(render_receipt, handle, indent=2, ensure_ascii=False)
-    return receipt_path
+
+def write_wildlife_approval_queue(project_root: str, photo_package_path: str = None,
+                                  reel_package_path: str = None) -> str:
+    """Combine approved-source photo and Reel packages into a human approval queue; never publishes."""
+    import json
+    import os
+
+    root = os.path.realpath(project_root)
+    queue_items = []
+    for package_path, kind, collection in (
+        (photo_package_path, "PHOTO", "posts"),
+        (reel_package_path, "REEL", "reels"),
+    ):
+        if not package_path:
+            continue
+        package_real = os.path.realpath(package_path)
+        if os.path.commonpath([root, package_real]) != root or not os.path.isfile(package_real):
+            raise ValueError(f"{kind} package is missing or outside the project workspace.")
+        with open(package_real, "r", encoding="utf-8") as handle:
+            package = json.load(handle)
+        for item in package.get(collection, []):
+            entry = {
+                "content_type": kind,
+                "content_id": item.get("post_id") if kind == "PHOTO" else item.get("reel_id"),
+                "caption": item.get("facebook_caption"),
+                "source_records": item.get("photo_source") if kind == "PHOTO" else item.get("footage"),
+                "claims": item.get("claims", []),
+                "publishing_status": "APPROVAL_REQUIRED",
+                "human_approval_required": True,
+            }
+            if kind == "PHOTO":
+                entry["original_image_path"] = item.get("photo_local_path")
+                entry["original_image_sha256"] = item.get("photo_sha256")
+                entry["image_output_rule"] = "Original approved photograph only; no overlays, text, filters, crop, collage, or AI image generation."
+            else:
+                entry["target_duration_seconds"] = item.get("target_duration_seconds")
+                entry["aspect_ratio"] = item.get("aspect_ratio")
+                entry["beats"] = item.get("beats")
+                entry["rendering_status"] = item.get("rendering_status")
+            queue_items.append(entry)
+    if not queue_items:
+        raise ValueError("No validated photo or Reel packages were supplied to the approval queue.")
+    output_path = os.path.join(root, "wildlife_approval_queue.json")
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump({
+            "queue": queue_items,
+            "total_items": len(queue_items),
+            "publishing_status": "APPROVAL_REQUIRED",
+            "publishing_performed": False,
+        }, handle, indent=2, ensure_ascii=False)
+    return output_path
