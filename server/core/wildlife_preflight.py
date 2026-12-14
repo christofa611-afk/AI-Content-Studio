@@ -366,21 +366,21 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
             errors.append(f"{label}: exactly three Facebook title/thumbnail hooks are required.")
         if post.get("human_reviewed") is not True:
             errors.append(f"{label}: human editorial/photo review is not confirmed.")
-        title = post.get("graphic_title")
+        title = post.get("selected_hook")
         if not isinstance(title, str) or not title.strip():
-            errors.append(f"{label}: graphic_title is required.")
+            errors.append(f"{label}: selected_hook is required.")
         elif isinstance(hooks, list) and title not in hooks:
-            errors.append(f"{label}: graphic_title must exactly match one of the three approved Facebook hooks.")
-        fact = post.get("graphic_fact")
+            errors.append(f"{label}: selected_hook must exactly match one of the three approved Facebook hooks.")
+        fact = post.get("featured_fact")
         if not isinstance(fact, str) or not fact.strip():
-            errors.append(f"{label}: graphic_fact is required.")
+            errors.append(f"{label}: featured_fact is required.")
         claims = post.get("claims", [])
         if not isinstance(claims, list):
             errors.append(f"{label}: claims must be a list of evidence records.")
         else:
             errors.extend(validate_claim_records(claims))
             if isinstance(fact, str) and fact not in [claim.get("claim_text") for claim in claims if isinstance(claim, dict)]:
-                errors.append(f"{label}: graphic_fact must exactly match a sourced claim_text.")
+                errors.append(f"{label}: featured_fact must exactly match a sourced claim_text.")
     return errors
 
 
@@ -414,8 +414,8 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
         with open(photo_path, "rb") as photo_handle:
             for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
                 digest.update(chunk)
-        graphic_claim = next(
-            claim for claim in post["claims"] if claim["claim_text"] == post["graphic_fact"]
+        featured_claim = next(
+            claim for claim in post["claims"] if claim["claim_text"] == post["featured_fact"]
         )
         output_posts.append({
             "post_id": post["post_id"],
@@ -435,12 +435,12 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
                 "alt_text": photo["alt_text"],
             },
             "beats": post["beats"],
-            "graphic_title": post["graphic_title"],
-            "graphic_fact": post["graphic_fact"],
-            "facebook_caption": post["graphic_title"] + "\n\n" + "\n\n".join(
+            "selected_hook": post["selected_hook"],
+            "featured_fact": post["featured_fact"],
+            "facebook_caption": post["selected_hook"] + "\n\n" + "\n\n".join(
                 f'{beat["label"]}\n{beat["copy"]}\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
                 for beat in post["beats"]
-            ) + f'\n\nPhoto: {photo["attribution"]}\nPhoto source: {photo["source_url"]}\nBiology evidence: {graphic_claim["source_title"]} — {graphic_claim["evidence_url"]}',
+            ) + f'\n\nPhoto: {photo["attribution"]}\nPhoto source: {photo["source_url"]}\nBiology evidence: {featured_claim["source_title"]} — {featured_claim["evidence_url"]}',
             "unsaturated_angle": post["unsaturated_angle"],
             "facebook_hook_options": post["facebook_hook_options"],
             "claims": post["claims"],
@@ -559,7 +559,7 @@ def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
             selected_assets.append({
                 "asset_id": asset_id,
                 "local_path": asset["local_path"],
-                "sha256": sha256_file(media_path),
+                "sha256": hashlib.sha256(Path(media_path).read_bytes()).hexdigest(),
                 "source_url": asset["source_url"],
                 "provider": asset["provider"],
                 "source_id": asset["source_id"],
