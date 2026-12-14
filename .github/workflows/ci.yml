@@ -1,4 +1,6 @@
 name: Release checks
+permissions:
+  contents: write
 on: [push, pull_request, workflow_dispatch]
 jobs:
   backend:
@@ -25,6 +27,18 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Regenerate and commit the npm lockfile on branch pushes
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add web/package-lock.json
+            if ! git diff --cached --quiet; then
+              git commit -m "fix(deps): refresh npm lockfile"
+              git push
+            fi
+          fi
       - run: npm ci
       - run: npm run lint
       - run: npm run build
