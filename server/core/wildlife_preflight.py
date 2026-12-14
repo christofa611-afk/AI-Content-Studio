@@ -1,0 +1,604 @@
+"""Deterministic pre-assembly checks for wildlife footage and factual claims.
+
+This module validates the completeness and internal consistency of supplied
+source records. It does NOT identify animals in pixels or independently prove
+that a source supports a biological claim; those require human/source review.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable, List
+from urllib.parse import urlparse
+
+REQUIRED_FOOTAGE_FIELDS = (
+    "asset_id", "provider", "source_id", "source_url",
+    "species_scientific_name", "habitat", "observed_behavior",
+    "rights_license", "rights_holder", "attribution",
+    "duration_seconds", "width", "height", "local_path",
+)
+REQUIRED_CLAIM_FIELDS = (
+    "claim_id", "claim_text", "source_title", "evidence_url",
+    "supports_claim",
+)
+REQUIRED_BEATS = (
+    "BEAT 1: The Cold-Open Clash & Biological Paradox",
+    "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
+    "BEAT 3: The Escalation / Predator Counter-Move",
+    "BEAT 4: The Verifiable Climax & Resolution",
+    "BEAT 5: The Ecosystem Loop & Follow Hook",
+)
+
+
+def _valid_http_url(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    parsed = urlparse(value.strip())
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+def validate_footage_records(records: Iterable[Dict[str, Any]]) -> List[str]:
+    """Return blocking errors; an empty list means records are structurally complete."""
+    errors: List[str] = []
+    seen_ids, seen_sources, seen_urls = set(), set(), set()
+    records = list(records)
+    if not records:
+        return ["No footage records supplied; assembly must not start."]
+
+    for index, record in enumerate(records, start=1):
+        label = str(record.get("asset_id") or f"record {index}")
+        for field in REQUIRED_FOOTAGE_FIELDS:
+            value = record.get(field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                errors.append(f"{label}: missing required footage field '{field}'.")
+        for field in ("asset_id", "provider", "source_id", "species_scientific_name",
+                      "habitat", "observed_behavior", "rights_license", "rights_holder",
+                      "attribution", "local_path"):
+            value = record.get(field)
+            if value is not None and not isinstance(value, str):
+                errors.append(f"{label}: '{field}' must be text.")
+        value = record.get("source_url")
+        if value and not _valid_http_url(value):
+            errors.append(f"{label}: 'source_url' must be an http(s) URL.")
+        local_path = record.get("local_path")
+        if isinstance(local_path, str):
+            normalized_path = local_path.replace("\\", "/")
+            if normalized_path.startswith("/") or any(part == ".." for part in normalized_path.split("/")):
+                errors.append(f"{label}: 'local_path' must be relative and stay inside the project workspace.")
+        for field in ("duration_seconds", "width", "height"):
+            value = record.get(field)
+            if value is not None:
+                try:
+                    if float(value) <= 0:
+                        errors.append(f"{label}: '{field}' must be greater than zero.")
+                except (TypeError, ValueError):
+                    errors.append(f"{label}: '{field}' must be numeric.")
+        asset_id = record.get("asset_id")
+        source_id = record.get("source_id")
+        source_url = record.get("source_url")
+        for value, seen, field in (
+            (asset_id, seen_ids, "asset_id"),
+            (source_id, seen_sources, "source_id"),
+            (source_url, seen_urls, "source_url"),
+        ):
+            if value:
+                if value in seen:
+                    errors.append(f"{label}: duplicate {field} '{value}'.")
+                seen.add(value)
+    return errors
+
+
+def validate_claim_records(records: Iterable[Dict[str, Any]]) -> List[str]:
+    """Require traceable evidence metadata for each biological/factual claim."""
+    errors: List[str] = []
+    records = list(records)
+    if not records:
+        return ["No factual claim records supplied; factual approval is blocked."]
+    seen_ids = set()
+    for index, record in enumerate(records, start=1):
+        label = str(record.get("claim_id") or f"claim {index}")
+        for field in REQUIRED_CLAIM_FIELDS:
+            value = record.get(field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                errors.append(f"{label}: missing required claim field '{field}'.")
+        if record.get("evidence_url") and not _valid_http_url(record["evidence_url"]):
+            errors.append(f"{label}: 'evidence_url' must be an http(s) URL.")
+        if record.get("supports_claim") is not True:
+            errors.append(f"{label}: source support has not been explicitly confirmed.")
+        claim_id = record.get("claim_id")
+        if claim_id:
+            if claim_id in seen_ids:
+                errors.append(f"{label}: duplicate claim_id '{claim_id}'.")
+            seen_ids.add(claim_id)
+    return errors
+
+
+def validate_script_structure(script: Dict[str, Any]) -> List[str]:
+    """Check required five-beat labels and editorial metadata, not factual truth."""
+    errors: List[str] = []
+    beats = script.get("beats") if isinstance(script, dict) else None
+    if not isinstance(beats, list) or len(beats) != 5:
+        return ["Script must contain exactly five ordered beats."]
+    for index, expected in enumerate(REQUIRED_BEATS):
+        beat = beats[index]
+        if not isinstance(beat, dict) or beat.get("label") != expected:
+            errors.append(f"Beat {index + 1} is missing or out of order; expected '{expected}'.")
+            continue
+        if not beat.get("spoken_narration", "").strip():
+            errors.append(f"Beat {index + 1} has no spoken narration.")
+        if not beat.get("visual_cues"):
+            errors.append(f"Beat {index + 1} has no visual cues.")
+        if not beat.get("on_screen_text"):
+            errors.append(f"Beat {index + 1} has no on-screen text.")
+    angle = script.get("unsaturated_angle")
+    if angle not in ("A", "B", "C"):
+        errors.append("Script must explicitly identify unsaturated_angle as A, B, or C.")
+    hooks = script.get("facebook_hook_options")
+    if not isinstance(hooks, list) or len(hooks) != 3 or not all(
+        isinstance(item, str) and item.strip() for item in hooks
+    ):
+        errors.append("Script must include exactly three non-empty Facebook title/thumbnail hooks.")
+    return errors
+
+
+
+def validate_script_text(script_text: str) -> List[str]:
+    """Validate the required five-beat script headings and production layout."""
+    import re
+
+    if not isinstance(script_text, str) or not script_text.strip():
+        return ["Wildlife script is empty."]
+    errors: List[str] = []
+    positions = []
+    for label in REQUIRED_BEATS:
+        position = script_text.find(label)
+        if position < 0:
+            errors.append(f"Script is missing required heading: '{label}'.")
+        else:
+            positions.append((position, label))
+    if len(positions) == 5 and [p[0] for p in positions] != sorted(p[0] for p in positions):
+        errors.append("The five required beats are not in the prescribed order.")
+    if not re.search(r"Unsaturated Angle\s*[:—-]\s*[ABC]\b", script_text, re.IGNORECASE):
+        errors.append("Script must explicitly label Unsaturated Angle A, B, or C.")
+    hook_match = re.search(r"Facebook (?:Title(?:/Hook)?|Hook) Options(.*)", script_text, re.IGNORECASE | re.DOTALL)
+    if not hook_match:
+        errors.append("Script must include three Facebook title/thumbnail hook options.")
+    else:
+        hook_lines = [
+            line for line in hook_match.group(1).splitlines()
+            if re.match(r"\s*(?:[-*] |\d+[.)] )\S", line)
+        ]
+        if len(hook_lines) != 3:
+            errors.append("Script must include exactly three Facebook title/thumbnail hook options.")
+    if not re.search(r"\|\s*Timestamp\s*\|", script_text, re.IGNORECASE):
+        errors.append("Script must use the required three-column Timestamp table.")
+    if not re.search(r"\[VISUAL CUE\]", script_text, re.IGNORECASE):
+        errors.append("Script must include [VISUAL CUE] directions.")
+    if not re.search(r"\[ON-SCREEN TEXT\]", script_text, re.IGNORECASE):
+        errors.append("Script must include [ON-SCREEN TEXT] callouts.")
+
+    table_rows = [
+        line.strip() for line in script_text.splitlines()
+        if line.strip().startswith("|") and line.count("|") >= 3
+    ]
+    data_rows = [
+        line for line in table_rows
+        if not re.match(r"^\|\s*:?-{3,}", line)
+        and "Timestamp" not in line.split("|")[1]
+    ]
+    if not data_rows:
+        errors.append("Script must contain timestamped narration rows, not only a table header.")
+    else:
+        row_times = []
+        for row_number, row in enumerate(data_rows, start=1):
+            if not re.search(r"\[VISUAL CUE\]", row, re.IGNORECASE):
+                errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
+            callout = re.search(r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", row, re.IGNORECASE)
+            if not callout:
+                errors.append(f"Table row {row_number} must include a bracketed [ON-SCREEN TEXT] 2–4 word hook.")
+            else:
+                callout_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)?", callout.group(1))
+                if not 2 <= len(callout_words) <= 4:
+                    errors.append(f"Table row {row_number} on-screen hook must contain 2–4 words.")
+            first_cell = row.split("|")[1]
+            timestamp = re.search(r"(\d{1,2}):(\d{2})", first_cell)
+            if not timestamp:
+                errors.append(f"Table row {row_number} is missing a valid mm:ss timestamp.")
+            else:
+                row_times.append(int(timestamp.group(1)) * 60 + int(timestamp.group(2)))
+        for previous, current in zip(row_times, row_times[1:]):
+            interval = current - previous
+            if interval < 3 or interval > 5:
+                errors.append("Visual/timestamp rows must change every 3–5 seconds.")
+                break
+    return errors
+
+
+def validate_production_package(package: Dict[str, Any]) -> List[str]:
+    """Aggregate preflight blockers before footage can enter assembly."""
+    errors: List[str] = []
+    errors.extend(validate_footage_records(package.get("footage", [])))
+    errors.extend(validate_claim_records(package.get("claims", [])))
+    errors.extend(validate_script_structure(package.get("script", {})))
+    return errors
+
+
+REQUIRED_PHOTO_FIELDS = (
+    "asset_id", "provider", "source_id", "source_url",
+    "species_scientific_name", "habitat", "observed_behavior",
+    "rights_license", "rights_holder", "attribution",
+    "width", "height", "local_path", "alt_text",
+)
+
+
+def validate_photo_records(records: Iterable[Dict[str, Any]], project_root: str) -> List[str]:
+    """Validate still-photo provenance, rights metadata, file containment and image metadata.
+
+    This does not identify species from pixels or prove licence ownership. Human
+    visual and rights review remains mandatory before an asset is marked reviewed.
+    """
+    import os
+    from PIL import Image
+
+    errors: List[str] = []
+    records = list(records)
+    if not records:
+        return ["No still-photo records supplied; educational photo output is blocked."]
+    root = os.path.realpath(project_root)
+    seen_ids, seen_sources, seen_urls = set(), set(), set()
+    for index, record in enumerate(records, start=1):
+        label = str(record.get("asset_id") or f"photo {index}")
+        for field in REQUIRED_PHOTO_FIELDS:
+            value = record.get(field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                errors.append(f"{label}: missing required photo field '{field}'.")
+        for field in ("asset_id", "provider", "source_id", "species_scientific_name",
+                      "habitat", "observed_behavior", "rights_license", "rights_holder",
+                      "attribution", "local_path", "alt_text"):
+            value = record.get(field)
+            if value is not None and not isinstance(value, str):
+                errors.append(f"{label}: '{field}' must be text.")
+        if record.get("source_url") and not _valid_http_url(record["source_url"]):
+            errors.append(f"{label}: 'source_url' must be an http(s) URL.")
+        for value, seen, field in (
+            (record.get("asset_id"), seen_ids, "asset_id"),
+            (record.get("source_id"), seen_sources, "source_id"),
+            (record.get("source_url"), seen_urls, "source_url"),
+        ):
+            if value:
+                if value in seen:
+                    errors.append(f"{label}: duplicate {field} '{value}'.")
+                seen.add(value)
+        relative = record.get("local_path")
+        if not isinstance(relative, str) or not relative.strip():
+            continue
+        normalized = relative.replace("\\", "/")
+        if normalized.startswith("/") or any(part in ("", ".", "..") for part in normalized.split("/")):
+            errors.append(f"{label}: 'local_path' must be a clean relative path inside the project workspace.")
+            continue
+        path = os.path.realpath(os.path.join(root, relative))
+        try:
+            if os.path.commonpath([root, path]) != root:
+                errors.append(f"{label}: photo path escapes the project workspace.")
+                continue
+        except ValueError:
+            errors.append(f"{label}: photo path is invalid for this workspace.")
+            continue
+        if not os.path.isfile(path):
+            errors.append(f"{label}: photo file does not exist: {relative}.")
+            continue
+        try:
+            with Image.open(path) as image:
+                image.verify()
+            with Image.open(path) as image:
+                actual_width, actual_height = image.size
+                if actual_width <= 0 or actual_height <= 0:
+                    errors.append(f"{label}: image dimensions are invalid.")
+                if record.get("width") is not None and int(record["width"]) != actual_width:
+                    errors.append(f"{label}: image width differs from the manifest.")
+                if record.get("height") is not None and int(record["height"]) != actual_height:
+                    errors.append(f"{label}: image height differs from the manifest.")
+                if image.format not in ("JPEG", "PNG", "WEBP"):
+                    errors.append(f"{label}: unsupported still-image format '{image.format}'.")
+        except Exception as exc:
+            errors.append(f"{label}: image cannot be decoded or verified ({exc}).")
+        for field in ("width", "height"):
+            value = record.get(field)
+            if value is not None:
+                try:
+                    if int(value) <= 0:
+                        errors.append(f"{label}: '{field}' must be greater than zero.")
+                except (TypeError, ValueError):
+                    errors.append(f"{label}: '{field}' must be an integer.")
+    return errors
+
+
+def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_records: Iterable[Dict[str, Any]]) -> List[str]:
+    """Require each photo post to use the five-beat editorial structure and sourced claims."""
+    errors: List[str] = []
+    posts = list(posts)
+    photos = {item.get("asset_id"): item for item in photo_records}
+    if len(posts) != 2:
+        errors.append("Each daily educational photo batch must contain exactly two posts.")
+    expected_labels = REQUIRED_BEATS
+    seen_photo_assets = set()
+    seen_post_ids = set()
+    for index, post in enumerate(posts, start=1):
+        label = str(post.get("post_id") or f"post {index}")
+        if not isinstance(post.get("post_id"), str) or not post.get("post_id", "").strip():
+            errors.append(f"{label}: post_id is required.")
+        elif post["post_id"] in seen_post_ids:
+            errors.append(f"{label}: duplicate post_id.")
+        else:
+            seen_post_ids.add(post["post_id"])
+        asset_id = post.get("photo_asset_id")
+        if asset_id in seen_photo_assets:
+            errors.append(f"{label}: a still photo cannot be reused for multiple posts in the same package.")
+        if asset_id:
+            seen_photo_assets.add(asset_id)
+        if asset_id not in photos:
+            errors.append(f"{label}: photo_asset_id does not match a validated photo asset.")
+        beats = post.get("beats")
+        if not isinstance(beats, list) or len(beats) != 5:
+            errors.append(f"{label}: exactly five ordered editorial beats are required.")
+        else:
+            for beat_index, expected in enumerate(expected_labels):
+                beat = beats[beat_index]
+                if not isinstance(beat, dict) or beat.get("label") != expected:
+                    errors.append(f"{label}: beat {beat_index + 1} is missing or out of order.")
+                    continue
+                for field in ("copy", "on_screen_text"):
+                    value = beat.get(field)
+                    if not isinstance(value, str) or not value.strip():
+                        errors.append(f"{label}: beat {beat_index + 1} requires non-empty '{field}'.")
+                text = beat.get("on_screen_text", "")
+                words = text.split() if isinstance(text, str) else []
+                if words and not 2 <= len(words) <= 4:
+                    errors.append(f"{label}: beat {beat_index + 1} on_screen_text must contain 2–4 words.")
+        if post.get("unsaturated_angle") not in ("A", "B", "C"):
+            errors.append(f"{label}: unsaturated_angle must be A, B, or C.")
+        hooks = post.get("facebook_hook_options")
+        if not isinstance(hooks, list) or len(hooks) != 3 or not all(
+            isinstance(item, str) and item.strip() for item in hooks
+        ):
+            errors.append(f"{label}: exactly three Facebook title/thumbnail hooks are required.")
+        if post.get("human_reviewed") is not True:
+            errors.append(f"{label}: human editorial/photo review is not confirmed.")
+        title = post.get("graphic_title")
+        if not isinstance(title, str) or not title.strip():
+            errors.append(f"{label}: graphic_title is required.")
+        elif isinstance(hooks, list) and title not in hooks:
+            errors.append(f"{label}: graphic_title must exactly match one of the three approved Facebook hooks.")
+        fact = post.get("graphic_fact")
+        if not isinstance(fact, str) or not fact.strip():
+            errors.append(f"{label}: graphic_fact is required.")
+        claims = post.get("claims", [])
+        if not isinstance(claims, list):
+            errors.append(f"{label}: claims must be a list of evidence records.")
+        else:
+            errors.extend(validate_claim_records(claims))
+            if isinstance(fact, str) and fact not in [claim.get("claim_text") for claim in claims if isinstance(claim, dict)]:
+                errors.append(f"{label}: graphic_fact must exactly match a sourced claim_text.")
+    return errors
+
+
+def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> str:
+    """Fail-closed photo workflow: validate source records and write a traceable post package."""
+    import json
+    import os
+    from pathlib import Path
+
+    root = os.path.realpath(project_root)
+    manifest_real = os.path.realpath(manifest_path)
+    if os.path.commonpath([root, manifest_real]) != root:
+        raise ValueError("Educational photo manifest must be inside the project workspace.")
+    if not os.path.isfile(manifest_real):
+        raise FileNotFoundError("Educational photo manifest is missing.")
+    with open(manifest_real, "r", encoding="utf-8") as handle:
+        package = json.load(handle)
+    photos = package.get("photos", [])
+    posts = package.get("posts", [])
+    errors = validate_photo_records(photos, root)
+    errors.extend(validate_educational_photo_posts(posts, photos))
+    if errors:
+        raise ValueError("Educational photo preflight failed: " + " | ".join(errors))
+
+    import hashlib
+    output_posts = []
+    for post in posts:
+        photo = next(item for item in photos if item["asset_id"] == post["photo_asset_id"])
+        photo_path = os.path.realpath(os.path.join(root, photo["local_path"]))
+        digest = hashlib.sha256()
+        with open(photo_path, "rb") as photo_handle:
+            for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        output_posts.append({
+            "post_id": post["post_id"],
+            "photo_asset_id": photo["asset_id"],
+            "photo_local_path": photo["local_path"],
+            "photo_sha256": digest.hexdigest(),
+            "photo_source": {
+                "provider": photo["provider"],
+                "source_id": photo["source_id"],
+                "source_url": photo["source_url"],
+                "species_scientific_name": photo["species_scientific_name"],
+                "habitat": photo["habitat"],
+                "observed_behavior": photo["observed_behavior"],
+                "rights_license": photo["rights_license"],
+                "rights_holder": photo["rights_holder"],
+                "attribution": photo["attribution"],
+                "alt_text": photo["alt_text"],
+            },
+            "beats": post["beats"],
+            "graphic_title": post["graphic_title"],
+            "graphic_fact": post["graphic_fact"],
+            "facebook_caption": "\\n\\n".join(
+                f'{beat["label"]}\\n{beat["copy"]}\\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
+                for beat in post["beats"]
+            ) + f'\\n\\nPhoto: {photo["attribution"]}\\nSource: {photo["source_url"]}',
+            "unsaturated_angle": post["unsaturated_angle"],
+            "facebook_hook_options": post["facebook_hook_options"],
+            "claims": post["claims"],
+            "human_reviewed": True,
+            "publishing_status": "APPROVAL_REQUIRED",
+        })
+    output_path = os.path.join(root, "educational_photo_posts.json")
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump({
+            "manifest_sha256": hashlib.sha256(Path(manifest_real).read_bytes()).hexdigest(),
+            "posts": output_posts,
+            "publishing_status": "APPROVAL_REQUIRED",
+        }, handle, indent=2, ensure_ascii=False)
+    return output_path
+
+
+
+def render_educational_photo_graphics(package_path: str, project_root: str) -> str:
+    """Render two 4:5 educational graphics from approved original photos; no image synthesis."""
+    import json
+    import os
+    import re
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    root = os.path.realpath(project_root)
+    package_real = os.path.realpath(package_path)
+    if os.path.commonpath([root, package_real]) != root or not os.path.isfile(package_real):
+        raise ValueError("Educational photo package must exist inside the project workspace.")
+    with open(package_real, "r", encoding="utf-8") as handle:
+        package = json.load(handle)
+    posts = package.get("posts", [])
+    if len(posts) != 2:
+        raise ValueError("Graphic rendering requires exactly two validated daily photo posts.")
+
+    width, height = 1080, 1350
+    background = (18, 34, 27)
+    foreground = (250, 248, 238)
+    muted = (190, 205, 191)
+    accent = (221, 180, 91)
+    output_dir = os.path.join(root, "photo_graphics")
+    os.makedirs(output_dir, exist_ok=True)
+
+    font_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/Library/Fonts/Arial.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+    )
+    bold_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    )
+    regular_path = next((path for path in font_candidates if os.path.isfile(path)), None)
+    bold_path = next((path for path in bold_candidates if os.path.isfile(path)), regular_path)
+    if not regular_path:
+        raise RuntimeError("No supported TrueType font found; graphic rendering stopped rather than producing unreadable text.")
+
+    def font(path, size):
+        return ImageFont.truetype(path, size=size)
+
+    def wrap(draw, text, selected_font, max_width):
+        words = str(text).split()
+        if not words:
+            return []
+        lines, current = [], words[0]
+        for word in words[1:]:
+            candidate = current + " " + word
+            if draw.textbbox((0, 0), candidate, font=selected_font)[2] <= max_width:
+                current = candidate
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+        return lines
+
+    def fit_lines(draw, text, max_width, max_height, start_size, min_size, line_gap=12, bold=True):
+        path = bold_path if bold else regular_path
+        for size in range(start_size, min_size - 1, -2):
+            selected = font(path, size)
+            lines = wrap(draw, text, selected, max_width)
+            line_height = max(draw.textbbox((0, 0), line, font=selected)[3] for line in lines) + line_gap
+            if len(lines) * line_height <= max_height:
+                return selected, lines, line_height
+        raise ValueError("Graphic text is too long to fit legibly; shorten the approved title or sourced fact.")
+
+    outputs = []
+    for post in posts:
+        photo_path = os.path.realpath(os.path.join(root, post["photo_local_path"]))
+        if os.path.commonpath([root, photo_path]) != root or not os.path.isfile(photo_path):
+            raise ValueError(f"{post['post_id']}: source photograph is missing or outside workspace.")
+        digest = hashlib.sha256()
+        with open(photo_path, "rb") as photo_handle:
+            for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != post["photo_sha256"]:
+            raise ValueError(f"{post['post_id']}: source photograph changed after approval.")
+        with Image.open(photo_path) as source:
+            source = ImageOps.exif_transpose(source).convert("RGB")
+            source.thumbnail((width - 80, 800), Image.Resampling.LANCZOS)
+            canvas = Image.new("RGB", (width, height), background)
+            draw = ImageDraw.Draw(canvas)
+            photo_x = (width - source.width) // 2
+            photo_y = 40 + (800 - source.height) // 2
+            canvas.paste(source, (photo_x, photo_y))
+
+        draw = ImageDraw.Draw(canvas)
+        panel_top = 880
+        draw.rectangle((0, panel_top, width, height), fill=background)
+        draw.rectangle((64, panel_top + 28, 180, panel_top + 36), fill=accent)
+
+        species = post["photo_source"]["species_scientific_name"]
+        species_font = font(bold_path, 28)
+        draw.text((64, panel_top + 58), species, font=species_font, fill=accent)
+
+        title_font, title_lines, title_line_height = fit_lines(
+            draw, post["graphic_title"], width - 128, 170, 56, 38, 8, True
+        )
+        title_y = panel_top + 112
+        for line in title_lines:
+            draw.text((64, title_y), line, font=title_font, fill=foreground)
+            title_y += title_line_height
+
+        fact_font, fact_lines, fact_line_height = fit_lines(
+            draw, post["graphic_fact"], width - 128, 150, 34, 25, 8, False
+        )
+        fact_y = max(title_y + 16, panel_top + 315)
+        for line in fact_lines:
+            draw.text((64, fact_y), line, font=fact_font, fill=muted)
+            fact_y += fact_line_height
+
+        attribution = post["photo_source"]["attribution"]
+        credit_font, credit_lines, credit_line_height = fit_lines(
+            draw, f"PHOTO: {attribution}", width - 128, 70, 22, 16, 5, False
+        )
+        credit_y = max(fact_y + 18, height - 105)
+        if credit_y + len(credit_lines) * credit_line_height > height - 24:
+            raise ValueError(f"{post['post_id']}: photo attribution does not fit; shorten it without removing the rights holder.")
+        for line in credit_lines:
+            draw.text((64, credit_y), line, font=credit_font, fill=muted)
+            credit_y += credit_line_height
+
+        safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", str(post["post_id"])).strip("_")
+        output_path = os.path.join(output_dir, f"{safe_id}.png")
+        canvas.save(output_path, format="PNG", optimize=True)
+        outputs.append({
+            "post_id": post["post_id"],
+            "graphic_path": os.path.relpath(output_path, root).replace("\\", "/"),
+            "graphic_sha256": sha256_file(output_path),
+            "width": width,
+            "height": height,
+            "format": "PNG",
+            "source_photo_sha256": post["photo_sha256"],
+            "caption": post["facebook_caption"],
+            "publishing_status": "APPROVAL_REQUIRED",
+        })
+
+    render_receipt = {
+        "manifest_sha256": package["manifest_sha256"],
+        "graphics": outputs,
+        "publishing_status": "APPROVAL_REQUIRED",
+        "rendering_note": "Original photo fitted without crop or visual synthesis; text overlay only.",
+    }
+    receipt_path = os.path.join(root, "educational_photo_graphics.json")
+    with open(receipt_path, "w", encoding="utf-8") as handle:
+        json.dump(render_receipt, handle, indent=2, ensure_ascii=False)
+    return receipt_path
