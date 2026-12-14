@@ -60,7 +60,7 @@ def validate_footage_records(records: Iterable[Dict[str, Any]]) -> List[str]:
             errors.append(f"{label}: 'source_url' must be an http(s) URL.")
         local_path = record.get("local_path")
         if isinstance(local_path, str):
-            normalized_path = local_path.replace("\\\\", "/")
+            normalized_path = local_path.replace("\\", "/")
             if normalized_path.startswith("/") or any(part == ".." for part in normalized_path.split("/")):
                 errors.append(f"{label}: 'local_path' must be relative and stay inside the project workspace.")
         for field in ("duration_seconds", "width", "height"):
