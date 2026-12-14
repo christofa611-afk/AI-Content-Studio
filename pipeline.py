@@ -36,6 +36,11 @@ def get_whisper_model(model_name: str = "base"):
 
 # Import the API client classes
 from api_clients import GoogleClient, WaveSpeedClient, NewsApiClient, PixabayClient
+from server.core.wildlife_preflight import (
+    validate_claim_records,
+    validate_footage_records,
+    validate_script_text,
+)
 
 # --- Constants for Pipeline Flow ---
 PIPELINE_STEPS = [
@@ -427,6 +432,11 @@ class Pipeline:
                 # Reload script in case it was modified by the user
                 script = open(script_file, "r", encoding="utf-8").read()
 
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                script_errors = validate_script_text(script)
+                if script_errors:
+                    raise ValueError("Wildlife script preflight failed: " + " | ".join(script_errors))
+
             # --- Visuals and Audio ---
             if "Generate Thumbnail" in steps_to_run and self.config.get("GENERATE_THUMBNAIL", False) and os.path.exists(image_file):
                 logging.info(f"Skipping Generate Thumbnail, {image_file} already exists.")
@@ -553,7 +563,70 @@ class Pipeline:
             self._check_stop()
             
             bg_mode = self.config.get("BG_MODE", "AI Video")
-            if "Video Generation" in steps_to_run and bg_mode == "AI Video" and os.path.exists(bg_video_file):
+            if "Video Generation" in steps_to_run and self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                self.update_status(8, "⏳", 0.2)
+                manifest_file = os.path.join(output_dir, "wildlife_manifest.json")
+                if not os.path.isfile(manifest_file):
+                    raise FileNotFoundError(
+                        "Wildlife assembly blocked: add a reviewed wildlife_manifest.json "
+                        "with source, rights, species, habitat, behaviour, claim evidence, "
+                        "and local_path records before assembly."
+                    )
+                with open(manifest_file, "r", encoding="utf-8") as manifest_handle:
+                    wildlife_package = json.load(manifest_handle)
+                footage_errors = validate_footage_records(wildlife_package.get("footage", []))
+                claim_errors = validate_claim_records(wildlife_package.get("claims", []))
+                if footage_errors or claim_errors:
+                    raise ValueError("Wildlife evidence preflight failed: " + " | ".join(footage_errors + claim_errors))
+
+                approved_clips = []
+                project_root = os.path.realpath(output_dir)
+                for clip_index, asset in enumerate(wildlife_package["footage"], start=1):
+                    clip_path = os.path.realpath(os.path.join(project_root, asset["local_path"]))
+                    if os.path.commonpath([project_root, clip_path]) != project_root:
+                        raise ValueError(f"Wildlife clip {asset['asset_id']} is outside the project workspace.")
+                    if not os.path.isfile(clip_path):
+                        raise FileNotFoundError(f"Approved wildlife clip is missing: {asset['local_path']}")
+                    probe = subprocess.run(
+                        ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width,height",
+                         "-of", "json", clip_path],
+                        check=True, capture_output=True, text=True
+                    )
+                    media_info = json.loads(probe.stdout)
+                    video_stream = next((s for s in media_info.get("streams", []) if s.get("width") and s.get("height")), None)
+                    actual_duration = float(media_info.get("format", {}).get("duration", 0))
+                    if not video_stream:
+                        raise ValueError(f"Wildlife clip {asset['asset_id']} has no readable video stream.")
+                    if abs(actual_duration - float(asset["duration_seconds"])) > 1.0:
+                        raise ValueError(f"Wildlife clip {asset['asset_id']} duration differs from its manifest.")
+                    if int(video_stream["width"]) != int(asset["width"]) or int(video_stream["height"]) != int(asset["height"]):
+                        raise ValueError(f"Wildlife clip {asset['asset_id']} dimensions differ from its manifest.")
+
+                    is_vertical = self.config.get("VIDEO_ASPECT_RATIO", "16:9") == "9:16"
+                    target_size = "1080:1920" if is_vertical else "1920:1080"
+                    normalized_path = os.path.join(output_dir, f"wildlife_approved_{clip_index:03d}.mp4")
+                    vf_scale = f"scale={target_size}:force_original_aspect_ratio=increase,crop={target_size}"
+                    subprocess.run(
+                        ["ffmpeg", "-y", "-i", clip_path, "-vf", vf_scale, "-r", "24",
+                         "-an", "-c:v", "libx264", "-preset", "fast", normalized_path],
+                        check=True, capture_output=True
+                    )
+                    approved_clips.append(normalized_path)
+
+                if not approved_clips:
+                    raise ValueError("Wildlife assembly blocked: no approved clips remain after preflight.")
+                concat_file = os.path.join(output_dir, "wildlife_approved_concat.txt")
+                with open(concat_file, "w", encoding="utf-8") as concat_handle:
+                    for clip in approved_clips:
+                        concat_handle.write(f"file '{os.path.abspath(clip)}'\n")
+                subprocess.run(
+                    ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_file,
+                     "-c", "copy", bg_video_file],
+                    check=True, capture_output=True
+                )
+                logging.info("Wildlife video assembled exclusively from manifest-approved footage.")
+                self.update_status(8, f"✅ {len(approved_clips)} approved clips", 1.0)
+            elif "Video Generation" in steps_to_run and bg_mode == "AI Video" and os.path.exists(bg_video_file):
                 logging.info(f"Skipping Video Generation, {bg_video_file} already exists.")
                 self.update_status(8, "☑️", 1.0)
             elif "Video Generation" in steps_to_run:
