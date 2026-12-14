@@ -103,6 +103,10 @@ class BufferFacebookClient:
             raise BufferIntegrationError("Buffer image uploads are limited to 10 MB.")
         if suffix in {".mp4", ".mov", ".m4v", ".avi", ".webm"} and size > 1024 * 1024 * 1024:
             raise BufferIntegrationError("Buffer video uploads are limited to 1 GB.")
+        raise BufferIntegrationError(
+            "Buffer media uploads are disabled until human-approval and archive verification "
+            "are implemented and tested."
+        )
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Tus-Resumable": "1.0.0",
@@ -174,8 +178,11 @@ class BufferFacebookClient:
         raise BufferIntegrationError("Buffer media asset did not become ready within the allowed wait.")
 
     def create_draft(self, text: str, asset_id: str, media_type: str, post_type: str, ai_disclosure: str) -> dict[str, Any]:
-        """Create a non-publishing Facebook draft for human review."""
-        return self._create_post(text, asset_id, media_type, post_type, ai_disclosure, True, None)
+        """Fail closed until a trusted human-review workflow is integrated."""
+        raise BufferIntegrationError(
+            "Buffer draft creation is disabled until trusted human-review and approval "
+            "records are implemented and tested."
+        )
 
     def schedule_approved_post(
         self,
@@ -209,6 +216,10 @@ class BufferFacebookClient:
         save_to_draft: bool,
         due_at: str | None,
     ) -> dict[str, Any]:
+        raise BufferIntegrationError(
+            "Buffer post mutations are disabled until trusted human approval and archive "
+            "verification are implemented and tested."
+        )
         if not text.strip() or not asset_id.strip():
             raise BufferIntegrationError("Post text and a Buffer media asset ID are required.")
         if not ai_disclosure.strip() or ai_disclosure not in text:
