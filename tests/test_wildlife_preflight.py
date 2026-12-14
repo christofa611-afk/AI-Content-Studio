@@ -4,6 +4,7 @@ from server.core.wildlife_preflight import (
     validate_claim_records,
     validate_footage_records,
     validate_script_structure,
+    validate_script_text,
 )
 
 
@@ -47,6 +48,12 @@ class WildlifePreflightTests(unittest.TestCase):
         }
         self.assertTrue(any("not been explicitly confirmed" in item
                             for item in validate_claim_records([claim])))
+
+    def test_rejects_script_missing_five_beat_labels(self):
+        errors = validate_script_text("A generic wildlife narration.")
+        self.assertTrue(any("BEAT 1" in item or "BEAT 2" in item for item in errors))
+        self.assertTrue(any("Timestamp table" in item for item in errors))
+        self.assertTrue(any("Unsaturated Angle" in item for item in errors))
 
     def test_script_requires_exact_five_beat_structure(self):
         self.assertTrue(validate_script_structure({"beats": []}))
