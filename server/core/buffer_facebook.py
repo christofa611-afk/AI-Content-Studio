@@ -61,6 +61,9 @@ class BufferFacebookClient:
             raise BufferIntegrationError(f"Buffer network request failed: {exc.reason}") from exc
 
     def _graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        # Only read-only GraphQL queries are permitted until approval controls are live.
+        if not isinstance(query, str) or not query.lstrip().lower().startswith("query "):
+            raise BufferIntegrationError("Buffer GraphQL mutations are disabled.")
         payload = json.dumps({"query": query, "variables": variables}).encode("utf-8")
         status, _, body = self._http(
             GRAPHQL_URL,
