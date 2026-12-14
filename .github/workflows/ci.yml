@@ -14,18 +14,32 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libgl1
-      - run: pip install -r requirements.lock
+      - name: Verify native media tools; install only if missing
+        timeout-minutes: 8
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! ldconfig -p | grep -q 'libGL.so.1'; then
+            sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
+            sudo apt-get install -y --no-install-recommends ffmpeg libgl1
+          fi
+          ffmpeg -version | head -n 1
+          ldconfig -p | grep 'libGL.so.1' | head -n 1
+      - name: Install locked Python dependencies
+        timeout-minutes: 10
+        run: pip install -r requirements.lock
       - run: pip check
-      - run: PYTHONPATH=. pytest tests/ -q
+      - name: Run backend regression suite
+        timeout-minutes: 10
+        run: PYTHONPATH=. pytest tests/ -q
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
