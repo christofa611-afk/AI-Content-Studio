@@ -693,6 +693,17 @@ def assemble_wildlife_documentary_video(
         raise ValueError("Documentary package must be inside the project workspace.")
     if os.path.commonpath([root, output_real]) != root:
         raise ValueError("Documentary output must be inside the project workspace.")
+    concat_path = os.path.join(root, "wildlife_documentary_concat.txt")
+    receipt_path = os.path.join(root, "wildlife_assembly_receipt.json")
+    if output_real == package_real:
+        raise ValueError("Documentary output must not overwrite the validated package.")
+    for protected_path, label in (
+        (output_real, "documentary output"),
+        (concat_path, "concat manifest"),
+        (receipt_path, "assembly receipt"),
+    ):
+        if os.path.lexists(protected_path):
+            raise FileExistsError(f"Refusing to overwrite existing {label}: {protected_path}")
     if not os.path.isfile(package_real):
         raise FileNotFoundError("Validated documentary package is missing.")
     with open(package_real, "r", encoding="utf-8") as handle:
@@ -711,6 +722,17 @@ def assemble_wildlife_documentary_video(
         raise ValueError("Documentary package contains no selected source footage.")
     if not isinstance(timeline, list) or not timeline:
         raise ValueError("Documentary package has no script-to-footage timeline mapping.")
+    segment_paths = [
+        os.path.join(root, f"wildlife_documentary_segment_{index:03d}.mp4")
+        for index in range(1, len(timeline) + 1)
+    ]
+    protected_outputs = {os.path.realpath(path) for path in
+                         [package_real, output_real, concat_path, receipt_path, *segment_paths]}
+    if len(protected_outputs) != 4 + len(segment_paths):
+        raise ValueError("Documentary generated paths must be distinct from each other and the package.")
+    for segment_path in segment_paths:
+        if os.path.lexists(segment_path):
+            raise FileExistsError(f"Refusing to overwrite existing documentary segment: {segment_path}")
     assets_by_id = {}
     approved = []
     actual_by_id = {}
@@ -724,6 +746,8 @@ def assemble_wildlife_documentary_video(
         if not isinstance(relative_path, str) or not relative_path.strip():
             raise ValueError(f"Selected documentary footage '{asset_id}' has no local path.")
         source_path = os.path.realpath(os.path.join(root, relative_path))
+        if source_path in protected_outputs:
+            raise ValueError(f"Selected source footage '{asset_id}' conflicts with a generated output path.")
         if os.path.commonpath([root, source_path]) != root or not os.path.isfile(source_path):
             raise ValueError(f"Selected documentary footage is missing or outside workspace: {asset_id}.")
         source_digest = _stream_sha256(source_path)
@@ -745,9 +769,8 @@ def assemble_wildlife_documentary_video(
 
     expected_start = 0.0
     source_ranges_by_asset = {}
-    concat_path = os.path.join(root, "wildlife_documentary_concat.txt")
     segment_records = []
-    with open(concat_path, "w", encoding="utf-8") as concat_handle:
+    with open(concat_path, "x", encoding="utf-8") as concat_handle:
         for index, segment in enumerate(timeline, start=1):
             if not isinstance(segment, dict):
                 raise ValueError(f"Documentary timeline segment {index} is malformed.")
@@ -771,14 +794,14 @@ def assemble_wildlife_documentary_video(
                 raise ValueError(f"Documentary timeline repeats overlapping source footage from '{asset_id}'.")
             source_ranges.append((source_in_seconds, source_end))
             source_path = assets_by_id[asset_id]["source_path"]
-            segment_path = os.path.join(root, f"wildlife_documentary_segment_{index:03d}.mp4")
+            segment_path = segment_paths[index - 1]
             vf = (
                 "scale=1920:1080:force_original_aspect_ratio=decrease,"
                 "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
             )
             subprocess.run(
                 [
-                    "ffmpeg", "-y", "-i", source_path,
+                    "ffmpeg", "-n", "-i", source_path,
                     "-ss", f"{source_in_seconds:.3f}", "-t", f"{duration_seconds:.3f}",
                     "-vf", vf, "-r", "24", "-an", "-c:v", "libx264",
                     "-pix_fmt", "yuv420p", "-preset", "fast",
@@ -802,7 +825,7 @@ def assemble_wildlife_documentary_video(
 
     subprocess.run(
         [
-            "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_path,
+            "ffmpeg", "-n", "-f", "concat", "-safe", "0", "-i", concat_path,
             "-t", "480", "-r", "24", "-an", "-c:v", "libx264",
             "-pix_fmt", "yuv420p", "-preset", "fast", "-movflags", "+faststart",
             output_real,
@@ -833,8 +856,7 @@ def assemble_wildlife_documentary_video(
         "rendering_status": "VIDEO_TRACK_READY_FOR_NARRATION",
         "publishing_status": "APPROVAL_REQUIRED",
     }
-    receipt_path = os.path.join(root, "wildlife_assembly_receipt.json")
-    with open(receipt_path, "w", encoding="utf-8") as handle:
+    with open(receipt_path, "x", encoding="utf-8") as handle:
         json.dump(receipt, handle, indent=2, ensure_ascii=False)
     return receipt_path
 
