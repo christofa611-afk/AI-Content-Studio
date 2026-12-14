@@ -606,7 +606,8 @@ def prepare_wildlife_reel_package(manifest_path: str, project_root: str) -> str:
 
 
 def write_wildlife_approval_queue(project_root: str, photo_package_path: str = None,
-                                  reel_package_path: str = None) -> str:
+                                  reel_package_path: str = None,
+                                  documentary_package_path: str = None) -> str:
     """Combine approved-source photo and Reel packages into a human approval queue; never publishes."""
     import json
     import os
@@ -616,6 +617,7 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
     for package_path, kind, collection in (
         (photo_package_path, "PHOTO", "posts"),
         (reel_package_path, "REEL", "reels"),
+        (documentary_package_path, "DOCUMENTARY", "documentaries"),
     ):
         if not package_path:
             continue
@@ -638,10 +640,15 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
                 entry["original_image_path"] = item.get("photo_local_path")
                 entry["original_image_sha256"] = item.get("photo_sha256")
                 entry["image_output_rule"] = "Original approved photograph only; no overlays, text, filters, crop, collage, or AI image generation."
-            else:
+            elif kind == "REEL":
                 entry["target_duration_seconds"] = item.get("target_duration_seconds")
                 entry["aspect_ratio"] = item.get("aspect_ratio")
                 entry["beats"] = item.get("beats")
+                entry["rendering_status"] = item.get("rendering_status")
+            else:
+                entry["target_duration_seconds"] = item.get("target_duration_seconds")
+                entry["aspect_ratio"] = item.get("aspect_ratio")
+                entry["script_sha256"] = item.get("script_sha256")
                 entry["rendering_status"] = item.get("rendering_status")
             queue_items.append(entry)
     if not queue_items:
@@ -654,4 +661,134 @@ def write_wildlife_approval_queue(project_root: str, photo_package_path: str = N
             "publishing_status": "APPROVAL_REQUIRED",
             "publishing_performed": False,
         }, handle, indent=2, ensure_ascii=False)
+    return output_path
+
+
+def prepare_wildlife_documentary_package(
+    manifest_path: str, script_path: str, project_root: str
+) -> str:
+    """Prepare a weekly 8-minute documentary package from reviewed, rights-cleared source records.
+
+    This is a pre-render package, not an MP4 renderer. It fails closed if the
+    script, source evidence, local media, or human review attestations are absent.
+    """
+    import hashlib
+    import json
+    import os
+    import re
+    from pathlib import Path
+
+    root = os.path.realpath(project_root)
+    for candidate, label in ((manifest_path, "manifest"), (script_path, "script")):
+        candidate_real = os.path.realpath(candidate)
+        if os.path.commonpath([root, candidate_real]) != root:
+            raise ValueError(f"Wildlife documentary {label} must be inside the project workspace.")
+        if not os.path.isfile(candidate_real):
+            raise FileNotFoundError(f"Wildlife documentary {label} is missing.")
+
+    with open(manifest_path, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    with open(script_path, "r", encoding="utf-8") as handle:
+        script_text = handle.read()
+
+    errors = []
+    if manifest.get("human_reviewed") is not True:
+        errors.append("Documentary manifest requires human editorial/species review.")
+    if manifest.get("rights_reviewed") is not True:
+        errors.append("Documentary manifest requires explicit human rights review.")
+    if manifest.get("target_duration_seconds", 480) != 480:
+        errors.append("Weekly wildlife documentary target must be exactly 480 seconds.")
+    if manifest.get("aspect_ratio", "16:9") != "16:9":
+        errors.append("Weekly wildlife documentary aspect_ratio must be 16:9.")
+
+    footage = manifest.get("footage", [])
+    claims = manifest.get("claims", [])
+    errors.extend(validate_footage_records(footage))
+    errors.extend(validate_claim_records(claims))
+    errors.extend(validate_script_text(script_text))
+
+    table_rows = [
+        line.strip() for line in script_text.splitlines()
+        if line.strip().startswith("|") and line.count("|") >= 3
+        and "Timestamp" not in line.split("|")[1]
+        and not re.match(r"^\|\s*:?-{3,}", line.strip())
+    ]
+    narration_parts = []
+    row_seconds = []
+    for row_number, row in enumerate(table_rows, start=1):
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        timestamp = re.search(r"(\d{1,2}):(\d{2})", cells[0])
+        if timestamp:
+            row_seconds.append(int(timestamp.group(1)) * 60 + int(timestamp.group(2)))
+        narration_parts.append(cells[-1])
+    spoken_words = len(re.findall(r"\b[\w’'-]+\b", " ".join(narration_parts)))
+    if not 1000 <= spoken_words <= 1200:
+        errors.append(
+            f"Eight-minute documentary narration must contain 1,000–1,200 spoken words; found {spoken_words}."
+        )
+    if not row_seconds or row_seconds[0] != 0:
+        errors.append("Documentary visual timeline must begin at 00:00.")
+    if not row_seconds or max(row_seconds) < 470:
+        errors.append("Beat 5 must be represented in the final 10 seconds of the 8-minute timeline.")
+    if row_seconds and max(row_seconds) > 480:
+        errors.append("Documentary timeline cannot extend beyond 08:00.")
+
+    footage_ids = manifest.get("footage_asset_ids")
+    footage_by_id = {item.get("asset_id"): item for item in footage if isinstance(item, dict)}
+    if not isinstance(footage_ids, list) or not footage_ids:
+        errors.append("Documentary manifest must explicitly map footage_asset_ids to the script.")
+        footage_ids = []
+    if len(set(footage_ids)) != len(footage_ids):
+        errors.append("Documentary footage_asset_ids must be unique; do not loop or repeat filler clips.")
+    selected_footage = []
+    for asset_id in footage_ids:
+        asset = footage_by_id.get(asset_id)
+        if asset is None:
+            errors.append(f"Documentary references footage asset '{asset_id}' absent from the manifest.")
+            continue
+        media_path = os.path.realpath(os.path.join(root, asset.get("local_path", "")))
+        if os.path.commonpath([root, media_path]) != root or not os.path.isfile(media_path):
+            errors.append(f"Documentary footage '{asset_id}' is missing or outside the workspace.")
+            continue
+        selected_footage.append({
+            "asset_id": asset_id,
+            "local_path": asset["local_path"],
+            "sha256": _stream_sha256(media_path),
+            "provider": asset["provider"],
+            "source_id": asset["source_id"],
+            "source_url": asset["source_url"],
+            "species_scientific_name": asset["species_scientific_name"],
+            "habitat": asset["habitat"],
+            "observed_behavior": asset["observed_behavior"],
+            "rights_license": asset["rights_license"],
+            "rights_holder": asset["rights_holder"],
+            "attribution": asset["attribution"],
+        })
+    if errors:
+        raise ValueError("Wildlife documentary preflight failed: " + " | ".join(errors))
+
+    script_real = os.path.realpath(script_path)
+    manifest_real = os.path.realpath(manifest_path)
+    package = {
+        "documentary_id": manifest.get("documentary_id", Path(root).name),
+        "cadence": "WEEKLY",
+        "target_duration_seconds": 480,
+        "aspect_ratio": "16:9",
+        "spoken_word_count": spoken_words,
+        "script_path": os.path.relpath(script_real, root),
+        "script_sha256": hashlib.sha256(Path(script_real).read_bytes()).hexdigest(),
+        "manifest_sha256": hashlib.sha256(Path(manifest_real).read_bytes()).hexdigest(),
+        "footage": selected_footage,
+        "claims": claims,
+        "human_reviewed": True,
+        "rights_reviewed": True,
+        "publishing_status": "APPROVAL_REQUIRED",
+        "rendering_status": "NOT_RENDERED",
+    }
+    output_path = os.path.join(root, "wildlife_documentary_package.json")
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump({"documentaries": [package], "publishing_status": "APPROVAL_REQUIRED"},
+                  handle, indent=2, ensure_ascii=False)
     return output_path
