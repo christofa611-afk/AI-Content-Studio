@@ -414,6 +414,9 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
         with open(photo_path, "rb") as photo_handle:
             for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
                 digest.update(chunk)
+        graphic_claim = next(
+            claim for claim in post["claims"] if claim["claim_text"] == post["graphic_fact"]
+        )
         output_posts.append({
             "post_id": post["post_id"],
             "photo_asset_id": photo["asset_id"],
