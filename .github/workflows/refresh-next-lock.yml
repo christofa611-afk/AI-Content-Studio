@@ -7,7 +7,7 @@ on:
       - "web/package.json"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   refresh-and-verify:
     runs-on: ubuntu-latest
@@ -33,6 +33,15 @@ jobs:
           npm run build
       - name: Require no moderate-or-higher production advisories
         run: npm audit --omit=dev --audit-level=moderate
+      - name: Commit regenerated lockfile to this feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "fix(deps): refresh Next.js package lock"
+            git push
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: next-lockfile
