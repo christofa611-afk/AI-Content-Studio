@@ -129,7 +129,36 @@ def validate_script_structure(script: Dict[str, Any]) -> List[str]:
     return errors
 
 
-def validate_production_package(package: Dict[str, Any]) -> List[str]:
+
+def validate_script_text(script_text: str) -> List[str]:
+    """Validate the required five-beat script headings and production layout."""
+    import re
+
+    if not isinstance(script_text, str) or not script_text.strip():
+        return ["Wildlife script is empty."]
+    errors: List[str] = []
+    positions = []
+    for label in REQUIRED_BEATS:
+        position = script_text.find(label)
+        if position < 0:
+            errors.append(f"Script is missing required heading: '{label}'.")
+        else:
+            positions.append((position, label))
+    if len(positions) == 5 and [p[0] for p in positions] != sorted(p[0] for p in positions):
+        errors.append("The five required beats are not in the prescribed order.")
+    if not re.search(r"Unsaturated Angle\\s*[:—-]\\s*[ABC]\\b", script_text, re.IGNORECASE):
+        errors.append("Script must explicitly label Unsaturated Angle A, B, or C.")
+    if not re.search(r"Facebook (?:Title|Hook) Options", script_text, re.IGNORECASE):
+        errors.append("Script must include three Facebook title/thumbnail hook options.")
+    if not re.search(r"\\|\\s*Timestamp\\s*\\|", script_text, re.IGNORECASE):
+        errors.append("Script must use the required three-column Timestamp table.")
+    if not re.search(r"\\[VISUAL CUE\\]", script_text, re.IGNORECASE):
+        errors.append("Script must include [VISUAL CUE] directions.")
+    if not re.search(r"\\[ON-SCREEN TEXT\\]", script_text, re.IGNORECASE):
+        errors.append("Script must include [ON-SCREEN TEXT] callouts.")
+    return errors
+
+\ndef validate_production_package(package: Dict[str, Any]) -> List[str]:
     """Aggregate preflight blockers before footage can enter assembly."""
     errors: List[str] = []
     errors.extend(validate_footage_records(package.get("footage", [])))
