@@ -13,7 +13,7 @@ REQUIRED_FOOTAGE_FIELDS = (
     "asset_id", "provider", "source_id", "source_url",
     "species_scientific_name", "habitat", "observed_behavior",
     "rights_license", "rights_holder", "attribution",
-    "duration_seconds", "width", "height",
+    "duration_seconds", "width", "height", "local_path",
 )
 REQUIRED_CLAIM_FIELDS = (
     "claim_id", "claim_text", "source_title", "evidence_url",
