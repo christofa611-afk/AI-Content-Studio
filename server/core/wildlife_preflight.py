@@ -763,6 +763,7 @@ def prepare_wildlife_documentary_package(
         selected_footage.append({
             "asset_id": asset_id,
             "local_path": asset["local_path"],
+            "duration_seconds": float(asset.get("duration_seconds", 0)),
             "sha256": _stream_sha256(media_path),
             "provider": asset["provider"],
             "source_id": asset["source_id"],
