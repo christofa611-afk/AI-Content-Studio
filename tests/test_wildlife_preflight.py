@@ -212,7 +212,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
             for item in receipt["graphics"]:
                 self.assertTrue(item["caption"].startswith("Hook one"))
                 self.assertIn("BEAT 1:", item["caption"])
-                self.assertIn("BIOLOGY SOURCE", item["fact_source_title"]) if "BIOLOGY SOURCE" in item["fact_source_title"] else None
+                self.assertEqual(item["fact_source_title"], "Field study")
+                self.assertEqual(item["fact_evidence_url"], "https://example.org/study")
                 self.assertEqual((item["width"], item["height"]), (1080, 1350))
                 self.assertEqual(item["publishing_status"], "APPROVAL_REQUIRED")
                 self.assertIn("BEAT 5:", item["caption"])
