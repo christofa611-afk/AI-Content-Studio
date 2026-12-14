@@ -191,8 +191,13 @@ def validate_script_text(script_text: str) -> List[str]:
         for row_number, row in enumerate(data_rows, start=1):
             if not re.search(r"\[VISUAL CUE\]", row, re.IGNORECASE):
                 errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
-            if not re.search(r"\[ON-SCREEN TEXT\]", row, re.IGNORECASE):
-                errors.append(f"Table row {row_number} is missing its [ON-SCREEN TEXT] callout.")
+            callout = re.search(r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", row, re.IGNORECASE)
+            if not callout:
+                errors.append(f"Table row {row_number} must include a bracketed [ON-SCREEN TEXT] 2–4 word hook.")
+            else:
+                callout_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)?", callout.group(1))
+                if not 2 <= len(callout_words) <= 4:
+                    errors.append(f"Table row {row_number} on-screen hook must contain 2–4 words.")
             first_cell = row.split("|")[1]
             timestamp = re.search(r"(\d{1,2}):(\d{2})", first_cell)
             if not timestamp:
