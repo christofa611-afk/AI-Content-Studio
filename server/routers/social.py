@@ -22,7 +22,7 @@ def get_social_status():
         "buffer_api_key_present": api_key_present,
         "buffer_organization_id_present": organization_id_present,
         "facebook_channel_id_present": channel_id_present,
-        "draft_creation_enabled": api_key_present and organization_id_present and channel_id_present,
+        "draft_credentials_present": api_key_present and organization_id_present and channel_id_present,
         "live_connection_verified": False,
         "scheduled_publishing_enabled": False,
         "publishing_enabled": False,
