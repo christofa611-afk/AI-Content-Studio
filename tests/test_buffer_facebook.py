@@ -44,9 +44,23 @@ class BufferFacebookTests(unittest.TestCase):
     def test_uploads_small_asset_and_waits_until_ready(self):
         responses = [
             FakeResponse(json.dumps({"id": "asset-1", "status": "processing"}).encode(), 201),
-            FakeResponse(json.dumps({"data": {"assets": {"edges": [{"node": {
-                "id": "asset-1", "status": "ready", "type": "video", "mimeType": "video/mp4", "size": 3
-            }}]}}).encode()),
+            FakeResponse(
+                json.dumps({
+                    "data": {
+                        "assets": {
+                            "edges": [{
+                                "node": {
+                                    "id": "asset-1",
+                                    "status": "ready",
+                                    "type": "video",
+                                    "mimeType": "video/mp4",
+                                    "size": 3,
+                                }
+                            }]
+                        }
+                    }
+                }).encode()
+            ),
         ]
         requests = []
         def opener(request, timeout=0):
