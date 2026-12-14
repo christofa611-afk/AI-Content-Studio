@@ -200,7 +200,7 @@ class WildlifePreflightTests(unittest.TestCase):
 
     def test_rejects_empty_spoken_narration_cell(self):
         script = self._valid_timed_five_beat_script().replace(
-            "| The documented animals use their habitat to survive. |", "|   |", 1)
+            "| The documented animals use their habitat to survive. |", "|   |", 1
         )
         errors = validate_script_text(script)
         self.assertTrue(any("has no spoken narration" in item for item in errors))
