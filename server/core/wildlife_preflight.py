@@ -146,7 +146,7 @@ def validate_script_text(script_text: str) -> List[str]:
             positions.append((position, label))
     if len(positions) == 5 and [p[0] for p in positions] != sorted(p[0] for p in positions):
         errors.append("The five required beats are not in the prescribed order.")
-    if not re.search(r"Unsaturated Angle\\s*[:—-]\\s*[ABC]\\b", script_text, re.IGNORECASE):
+    if not re.search(r"Unsaturated Angle\s*[:—-]\s*[ABC]\b", script_text, re.IGNORECASE):
         errors.append("Script must explicitly label Unsaturated Angle A, B, or C.")
     hook_match = re.search(r"Facebook (?:Title|Hook) Options(.*)", script_text, re.IGNORECASE | re.DOTALL)
     if not hook_match:
@@ -154,19 +154,20 @@ def validate_script_text(script_text: str) -> List[str]:
     else:
         hook_lines = [
             line for line in hook_match.group(1).splitlines()
-            if re.match(r"\\s*(?:[-*] |\\d+[.)] )\\S", line)
+            if re.match(r"\s*(?:[-*] |\d+[.)] )\S", line)
         ]
         if len(hook_lines) != 3:
             errors.append("Script must include exactly three Facebook title/thumbnail hook options.")
-    if not re.search(r"\\|\\s*Timestamp\\s*\\|", script_text, re.IGNORECASE):
+    if not re.search(r"\|\s*Timestamp\s*\|", script_text, re.IGNORECASE):
         errors.append("Script must use the required three-column Timestamp table.")
-    if not re.search(r"\\[VISUAL CUE\\]", script_text, re.IGNORECASE):
+    if not re.search(r"\[VISUAL CUE\]", script_text, re.IGNORECASE):
         errors.append("Script must include [VISUAL CUE] directions.")
-    if not re.search(r"\\[ON-SCREEN TEXT\\]", script_text, re.IGNORECASE):
+    if not re.search(r"\[ON-SCREEN TEXT\]", script_text, re.IGNORECASE):
         errors.append("Script must include [ON-SCREEN TEXT] callouts.")
     return errors
 
-\ndef validate_production_package(package: Dict[str, Any]) -> List[str]:
+
+def validate_production_package(package: Dict[str, Any]) -> List[str]:
     """Aggregate preflight blockers before footage can enter assembly."""
     errors: List[str] = []
     errors.extend(validate_footage_records(package.get("footage", [])))
