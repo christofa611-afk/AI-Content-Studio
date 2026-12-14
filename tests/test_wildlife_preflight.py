@@ -277,6 +277,20 @@ class WildlifePhotoPostTests(unittest.TestCase):
                 "facebook_caption": "Hook one caption"})
         self.assertEqual(validate_wildlife_reels(reels, footage), [])
         self.assertTrue(validate_wildlife_reels(reels[:2], footage))
+
+        import copy
+        short_callout = copy.deepcopy(reels)
+        short_callout[0]["beats"][0]["on_screen_text"] = ["BIOLOGY"]
+        self.assertTrue(any(
+            "on-screen callout must contain 2–4 words" in error
+            for error in validate_wildlife_reels(short_callout, footage)
+        ))
+        repeated_clip = copy.deepcopy(reels)
+        repeated_clip[0]["footage_asset_ids"] = ["clip-1", "clip-1"]
+        self.assertTrue(any(
+            "cannot be repeated within the same Reel" in error
+            for error in validate_wildlife_reels(repeated_clip, footage)
+        ))
         import json, os, tempfile
         full_footage = []
         with tempfile.TemporaryDirectory() as root:
