@@ -1,3 +1,10 @@
+"""LEGACY ONLY — stock footage and paid image-provider workflows are disabled.
+
+The active project requires original AI-generated wildlife visuals. Do not use
+Pexels, Pixabay, fal.ai, or this module in the production workflow.
+"""
+
+
 """
 server/core/stock_media.py
 
@@ -17,11 +24,11 @@ from config import load_config
 
 
 class StockMediaEngine:
-    def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or load_config()
-        self.pexels_key = self.config.get("PEXELS_API_KEY", "")
-        self.pixabay_key = self.config.get("PIXABAY_API_KEY", "")
-        self.fal_key = self.config.get("FAL_API_KEY", "")
+    def __init__(self, config: Dict[str, Any]):
+        raise RuntimeError(
+            "Stock footage and paid fal.ai image generation are disabled for this project. "
+            "Use original AI-generated wildlife media through the approved hosted provider."
+        )
 
     def search_pexels_videos(self, query: str, is_vertical: bool = False, per_page: int = 5) -> List[Dict[str, Any]]:
         if not self.pexels_key or not query.strip():
