@@ -9,6 +9,7 @@ from server.core.wildlife_preflight import (
     validate_educational_photo_posts,
     prepare_educational_photo_posts,
     prepare_wildlife_reel_package,
+    prepare_wildlife_documentary_package,
     validate_wildlife_reels,
     write_wildlife_approval_queue,
 )
@@ -272,6 +273,120 @@ class WildlifePhotoPostTests(unittest.TestCase):
         errors = validate_educational_photo_posts([post1, post2], [photo1, photo2])
         self.assertTrue(any("featured_fact must exactly match" in error for error in errors))
         self.assertTrue(any("selected_hook must exactly match" in error for error in errors))
+
+
+class WildlifeDocumentaryTests(unittest.TestCase):
+    def test_weekly_documentary_package_requires_eight_minutes_and_preserves_five_beats(self):
+        import json
+        import os
+        import tempfile
+
+        labels = (
+            "BEAT 1: The Cold-Open Clash & Biological Paradox",
+            "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
+            "BEAT 3: The Escalation / Predator Counter-Move",
+            "BEAT 4: The Verifiable Climax & Resolution",
+            "BEAT 5: The Ecosystem Loop & Follow Hook",
+        )
+        script_lines = [
+            "Unsaturated Angle: A",
+            *[f"**{label}**" for label in labels],
+            "| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |",
+            "| --- | --- | --- |",
+        ]
+        for index in range(96):
+            seconds = index * 5
+            timestamp = f"{seconds // 60:02}:{seconds % 60:02}"
+            beat_marker = "BEAT 5 " if seconds >= 470 else ""
+            script_lines.append(
+                f"| {timestamp} | {beat_marker}[VISUAL CUE] African lion in savanna "
+                f"[ON-SCREEN TEXT] [REAL FIELD EVIDENCE] | "
+                "Lions track movement across open grassland while prey animals remain alert. |"
+            )
+        script_lines.extend([
+            "Facebook Title/Hook Options",
+            "- A verified predator-prey encounter",
+            "- The hidden biology of survival",
+            "- What the field evidence reveals",
+        ])
+        script_text = "\n".join(script_lines)
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "approved_media"))
+            footage = []
+            for index in range(6):
+                relative = f"approved_media/clip-{index}.mp4"
+                with open(os.path.join(root, relative), "wb") as handle:
+                    handle.write(f"rights-cleared-test-fixture-{index}".encode("utf-8"))
+                footage.append({
+                    "asset_id": f"clip-{index}", "provider": "Rights holder",
+                    "source_id": f"source-{index}", "source_url": f"https://example.org/clip/{index}",
+                    "species_scientific_name": "Panthera leo", "habitat": "African savanna",
+                    "observed_behavior": "Lion moving through grassland",
+                    "rights_license": "Commercial-use licence", "rights_holder": "Rights holder",
+                    "attribution": "Rights holder", "duration_seconds": 80,
+                    "width": 1920, "height": 1080, "local_path": relative,
+                })
+            manifest = {
+                "documentary_id": "DOC-WEEKLY-001",
+                "human_reviewed": True, "rights_reviewed": True,
+                "target_duration_seconds": 480, "aspect_ratio": "16:9",
+                "footage_asset_ids": [item["asset_id"] for item in footage],
+                "footage": footage,
+                "claims": [{
+                    "claim_id": "claim-1", "claim_text": "Lions have forward-facing eyes.",
+                    "source_title": "Peer-reviewed field study",
+                    "evidence_url": "https://example.org/study", "supports_claim": True,
+                }],
+            }
+            manifest_path = os.path.join(root, "wildlife_manifest.json")
+            script_path = os.path.join(root, "podcast_script.txt")
+            with open(manifest_path, "w", encoding="utf-8") as handle:
+                json.dump(manifest, handle)
+            with open(script_path, "w", encoding="utf-8") as handle:
+                handle.write(script_text)
+
+            output = prepare_wildlife_documentary_package(manifest_path, script_path, root)
+            with open(output, "r", encoding="utf-8") as handle:
+                package = json.load(handle)
+            documentary = package["documentaries"][0]
+            self.assertEqual(documentary["target_duration_seconds"], 480)
+            self.assertEqual(documentary["aspect_ratio"], "16:9")
+            self.assertEqual(documentary["spoken_word_count"], 1056)
+            self.assertEqual(len(documentary["footage"]), 6)
+            self.assertEqual(documentary["rendering_status"], "NOT_RENDERED")
+            self.assertEqual(documentary["publishing_status"], "APPROVAL_REQUIRED")
+
+    def test_documentary_rejects_insufficient_unique_footage(self):
+        import json
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "approved_media"))
+            media = os.path.join(root, "approved_media", "short.mp4")
+            with open(media, "wb") as handle:
+                handle.write(b"test fixture")
+            asset = {
+                "asset_id": "short", "provider": "Rights holder", "source_id": "source-short",
+                "source_url": "https://example.org/short", "species_scientific_name": "Panthera leo",
+                "habitat": "African savanna", "observed_behavior": "Lion walking",
+                "rights_license": "Commercial-use licence", "rights_holder": "Rights holder",
+                "attribution": "Rights holder", "duration_seconds": 15, "width": 1920,
+                "height": 1080, "local_path": "approved_media/short.mp4",
+            }
+            manifest_path = os.path.join(root, "wildlife_manifest.json")
+            script_path = os.path.join(root, "script.txt")
+            with open(manifest_path, "w", encoding="utf-8") as handle:
+                json.dump({"human_reviewed": True, "rights_reviewed": True,
+                           "footage_asset_ids": ["short"], "footage": [asset],
+                           "claims": [{"claim_id": "c1", "claim_text": "Fact",
+                           "source_title": "Study", "evidence_url": "https://example.org/study",
+                           "supports_claim": True}]}, handle)
+            with open(script_path, "w", encoding="utf-8") as handle:
+                handle.write("incomplete")
+            with self.assertRaisesRegex(ValueError, "480 seconds of distinct approved source footage"):
+                prepare_wildlife_documentary_package(manifest_path, script_path, root)
 
 
 if __name__ == "__main__":
