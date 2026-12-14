@@ -122,12 +122,21 @@ def validate_script_structure(script: Dict[str, Any]) -> List[str]:
         if not isinstance(beat, dict) or beat.get("label") != expected:
             errors.append(f"Beat {index + 1} is missing or out of order; expected '{expected}'.")
             continue
-        if not beat.get("spoken_narration", "").strip():
-            errors.append(f"Beat {index + 1} has no spoken narration.")
-        if not beat.get("visual_cues"):
-            errors.append(f"Beat {index + 1} has no visual cues.")
-        if not beat.get("on_screen_text"):
-            errors.append(f"Beat {index + 1} has no on-screen text.")
+        spoken = beat.get("spoken_narration")
+        if not isinstance(spoken, str) or not spoken.strip():
+            errors.append(f"Beat {index + 1} has no valid spoken narration.")
+        visual = beat.get("visual_cues")
+        if not (
+            isinstance(visual, str) and visual.strip()
+            or isinstance(visual, list) and any(isinstance(item, str) and item.strip() for item in visual)
+        ):
+            errors.append(f"Beat {index + 1} has no valid visual cues.")
+        on_screen = beat.get("on_screen_text")
+        if not (
+            isinstance(on_screen, str) and on_screen.strip()
+            or isinstance(on_screen, list) and any(isinstance(item, str) and item.strip() for item in on_screen)
+        ):
+            errors.append(f"Beat {index + 1} has no valid on-screen text.")
     angle = script.get("unsaturated_angle")
     if angle not in ("A", "B", "C"):
         errors.append("Script must explicitly identify unsaturated_angle as A, B, or C.")
@@ -550,6 +559,21 @@ def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[D
                 "unsaturated_angle": reel.get("unsaturated_angle"),
                 "facebook_hook_options": hooks,
             }))
+            for beat_index, beat in enumerate(beats, start=1):
+                if not isinstance(beat, dict):
+                    continue
+                callouts = beat.get("on_screen_text")
+                if isinstance(callouts, str):
+                    callout_text = callouts
+                elif isinstance(callouts, list):
+                    callout_text = " ".join(item for item in callouts if isinstance(item, str))
+                else:
+                    callout_text = ""
+                callout_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)?", callout_text)
+                if not 2 <= len(callout_words) <= 4:
+                    errors.append(
+                        f"{label}: beat {beat_index} on-screen callout must contain 2–4 words."
+                    )
         narration = " ".join(
             str(beat.get("spoken_narration", "")) for beat in beats if isinstance(beat, dict)
         ) if isinstance(beats, list) else ""
@@ -560,6 +584,8 @@ def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[D
         if not isinstance(asset_ids, list) or not asset_ids:
             errors.append(f"{label}: at least one approved footage_asset_id is required.")
         else:
+            if len(asset_ids) != len(set(asset_ids)):
+                errors.append(f"{label}: a footage asset cannot be repeated within the same Reel.")
             for asset_id in asset_ids:
                 if asset_id not in footage_by_id:
                     errors.append(f"{label}: footage asset '{asset_id}' is not in the approved footage manifest.")
