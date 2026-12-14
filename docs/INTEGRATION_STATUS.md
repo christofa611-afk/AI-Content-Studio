@@ -8,8 +8,10 @@
 - The prior wildlife path is source-footage based: it requires local media files, original still photographs, manifests, and FFmpeg assembly.
 - That path is not the controlling production route for the current AI-generated brief.
 - `server/core/ai_wildlife_contract.py` now adds a separate fail-closed contract for the requested AI-generated cadence, source-backed claims, AI disclosure, human review, Facebook-only/Buffer-only destination, Drive master retention, and delayed cleanup.
+- `server/core/agnes_video.py` adds a hosted Agnes AI video adapter using the documented free/default model endpoint. Its tests are mocked; no real API key or generation call has been used.
+- `server/core/buffer_facebook.py` adds Buffer media upload, Facebook draft creation, and approval-gated custom scheduling. Its tests are mocked; no live Buffer API key is connected.
 - Legacy footage/photo validators remain available for their existing tests and are not evidence that the new AI media path exists.
-- The YouTube upload endpoint is disabled for this fork. No YouTube publishing action is available through the publishing router.
+- All YouTube publishing routes, OAuth routes, the URL downloader, and the yt-dlp dependency have been removed or disabled. The remaining URL-based clipper/director routes are not mounted. The old stock/paid renderer fails closed; the Pixabay B-roll tool and stock B-roll overlay path have been removed. Packaging, retention and publishing tools are scoped to Facebook/Buffer.
 - This reconciliation is a policy/validation layer only; it does not generate or render media.
 
 ## 2. Free hosted AI video generation
@@ -53,3 +55,6 @@ No credentials were written to the repository. No Google Cloud project was creat
 
 
 See `docs/PROVIDER_AND_STORAGE_EVALUATION.md` for the current provider, runner, Drive and Buffer evidence, including official reference links.
+
+
+The legacy local clipper and director routers are no longer mounted in `server/main.py`. The old storyboard renderer and stock-media class fail closed. This prevents the previous local/stock/paid path from being mistaken for the new AI-generated cloud workflow.
