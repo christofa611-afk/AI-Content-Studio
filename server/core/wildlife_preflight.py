@@ -49,10 +49,20 @@ def validate_footage_records(records: Iterable[Dict[str, Any]]) -> List[str]:
             value = record.get(field)
             if value is None or (isinstance(value, str) and not value.strip()):
                 errors.append(f"{label}: missing required footage field '{field}'.")
-        for field in ("source_url",):
+        for field in ("asset_id", "provider", "source_id", "species_scientific_name",
+                      "habitat", "observed_behavior", "rights_license", "rights_holder",
+                      "attribution", "local_path"):
             value = record.get(field)
-            if value and not _valid_http_url(value):
-                errors.append(f"{label}: '{field}' must be an http(s) URL.")
+            if value is not None and not isinstance(value, str):
+                errors.append(f"{label}: '{field}' must be text.")
+        value = record.get("source_url")
+        if value and not _valid_http_url(value):
+            errors.append(f"{label}: 'source_url' must be an http(s) URL.")
+        local_path = record.get("local_path")
+        if isinstance(local_path, str):
+            normalized_path = local_path.replace("\\\\", "/")
+            if normalized_path.startswith("/") or any(part == ".." for part in normalized_path.split("/")):
+                errors.append(f"{label}: 'local_path' must be relative and stay inside the project workspace.")
         for field in ("duration_seconds", "width", "height"):
             value = record.get(field)
             if value is not None:
