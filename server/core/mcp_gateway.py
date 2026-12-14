@@ -247,22 +247,56 @@ class MCPPluginRegistry:
             _handle_channel_brain,
         )
 
-        # 7. Publish Dispatcher Plugin (Sensitive, Approval-Gated)
+        # 7. Facebook / Buffer Dispatcher (Sensitive, Approval-Gated)
+        def _handle_social_publish(p: Dict[str, Any]) -> Dict[str, Any]:
+            platform = str(p.get("platform", "facebook")).casefold()
+            scheduler = str(p.get("scheduler", "buffer")).casefold()
+            if platform != "facebook":
+                raise ValueError("This project publishes to Facebook only.")
+            if scheduler != "buffer":
+                raise ValueError("Buffer is the only approved scheduler for this project.")
+            from server.core.buffer_facebook import BufferFacebookClient
+            client = BufferFacebookClient()
+            common = {
+                "text": str(p.get("text", "")),
+                "asset_id": str(p.get("asset_id", "")),
+                "media_type": str(p.get("media_type", "")),
+                "post_type": str(p.get("post_type", "post")),
+                "ai_disclosure": str(p.get("ai_disclosure", "")),
+            }
+            if str(p.get("approval_status", "")).upper() == "APPROVED":
+                post = client.schedule_approved_post(
+                    **common,
+                    due_at=str(p.get("due_at", "")),
+                    approval_reference=str(p.get("approval_reference", "")),
+                    drive_file_id=str(p.get("drive_file_id", "")),
+                )
+                return {"platform": "facebook", "scheduler": "buffer", "status": "scheduled", "post": post}
+            post = client.create_draft(**common)
+            return {"platform": "facebook", "scheduler": "buffer", "status": "draft_for_human_review", "post": post}
+
         self.register_tool(
             MCPToolDefinition(
                 name="social_publish_dispatcher",
                 category="publishing",
-                description="Dispatches finalized video packages to connected social platforms.",
+                description="Creates Facebook drafts in Buffer. Scheduling requires explicit approval and a verified Drive archive receipt.",
                 required_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
                 requires_approval=True,
-                input_schema={"platform": "string", "video_path": "string", "title": "string"},
+                input_schema={
+                    "platform": "facebook",
+                    "scheduler": "buffer",
+                    "text": "string",
+                    "asset_id": "string",
+                    "media_type": "image|video",
+                    "post_type": "post|reel",
+                    "ai_disclosure": "string",
+                    "approval_status": "optional APPROVED",
+                    "approval_reference": "optional string",
+                    "drive_file_id": "optional verified Drive file ID",
+                    "due_at": "optional ISO-8601 timestamp",
+                },
             ),
-            lambda p: {
-                "platform": p.get("platform", "youtube"),
-                "video_path": p.get("video_path", ""),
-                "title": p.get("title", ""),
-                "status": "staged_for_authorized_upload",
-            },
+            _handle_social_publish,
         )
 
 
