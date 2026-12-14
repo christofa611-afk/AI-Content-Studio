@@ -440,7 +440,7 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
             "facebook_caption": post["graphic_title"] + "\n\n" + "\n\n".join(
                 f'{beat["label"]}\n{beat["copy"]}\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
                 for beat in post["beats"]
-            ) + f'\n\nPhoto: {photo["attribution"]}\nSource: {photo["source_url"]}',
+            ) + f'\n\nPhoto: {photo["attribution"]}\nPhoto source: {photo["source_url"]}\nBiology evidence: {graphic_claim["source_title"]} — {graphic_claim["evidence_url"]}',
             "unsaturated_angle": post["unsaturated_angle"],
             "facebook_hook_options": post["facebook_hook_options"],
             "claims": post["claims"],
