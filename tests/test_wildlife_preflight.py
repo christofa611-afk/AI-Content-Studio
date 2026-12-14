@@ -210,8 +210,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
             "BEAT 4: The Verifiable Climax & Resolution",
             "BEAT 5: The Ecosystem Loop & Follow Hook",
         )
-        lines = ("A lion moves.", "Its senses guide the hunt.", "The prey changes direction.",
-                 "Field evidence explains the outcome.", "Next, another savanna survival test.")
+        lines = ("A lion moves.", "Its keen eyesight helps it track movement.", "The prey turns sharply and accelerates away.",
+                 "Field evidence explains whether the predator succeeds.", "Next, another African savanna survival challenge awaits.")
         beats = [{"label": label, "spoken_narration": line, "visual_cues": ["approved footage"],
                   "on_screen_text": ["REAL BIOLOGY"]} for label, line in zip(labels, lines)]
         footage = [{"asset_id": "clip-1"}, {"asset_id": "clip-2"}]
@@ -245,8 +245,8 @@ class WildlifePhotoPostTests(unittest.TestCase):
         post1["featured_fact"] = "Unsupported claim"
         post2["selected_hook"] = "Not one of the approved hooks"
         errors = validate_educational_photo_posts([post1, post2], [photo1, photo2])
-        self.assertTrue(any("graphic_fact must exactly match" in error for error in errors))
-        self.assertTrue(any("graphic_title must exactly match" in error for error in errors))
+        self.assertTrue(any("featured_fact must exactly match" in error for error in errors))
+        self.assertTrue(any("selected_hook must exactly match" in error for error in errors))
 
 
 if __name__ == "__main__":
