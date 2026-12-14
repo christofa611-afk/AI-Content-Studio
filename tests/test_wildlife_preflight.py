@@ -225,6 +225,29 @@ class WildlifePhotoPostTests(unittest.TestCase):
                 "facebook_caption": "Hook one caption"})
         self.assertEqual(validate_wildlife_reels(reels, footage), [])
         self.assertTrue(validate_wildlife_reels(reels[:1], footage))
+        import json, os, tempfile
+        full_footage = []
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "approved_media"))
+            for i in (1, 2):
+                clip_path = os.path.join(root, f"approved_media/clip-{i}.mp4")
+                with open(clip_path, "wb") as handle: handle.write(b"test-media-bytes")
+                full_footage.append({"asset_id": f"clip-{i}", "provider": "Rights holder",
+                    "source_id": f"source-{i}", "source_url": f"https://example.org/clip/{i}",
+                    "species_scientific_name": "Panthera leo", "habitat": "African savanna",
+                    "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
+                    "rights_holder": "Photographer", "attribution": "Photographer",
+                    "duration_seconds": 15, "width": 1920, "height": 1080,
+                    "local_path": f"approved_media/clip-{i}.mp4"})
+            manifest = os.path.join(root, "wildlife_reels_manifest.json")
+            with open(manifest, "w", encoding="utf-8") as handle:
+                json.dump({"footage": full_footage, "reels": reels}, handle)
+            output = prepare_wildlife_reel_package(manifest, root)
+            with open(output, "r", encoding="utf-8") as handle: package = json.load(handle)
+            self.assertEqual(len(package["reels"]), 2)
+            self.assertEqual(package["reels"][0]["aspect_ratio"], "9:16")
+            self.assertEqual(package["reels"][0]["rendering_status"], "NOT_RENDERED")
+            self.assertEqual(package["publishing_status"], "APPROVAL_REQUIRED")
 
     def test_approval_queue_references_original_photo_without_rendered_graphic(self):
         import json, os, tempfile
