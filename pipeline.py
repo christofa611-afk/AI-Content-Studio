@@ -447,6 +447,12 @@ class Pipeline:
                 if script_errors:
                     raise ValueError("Wildlife script preflight failed: " + " | ".join(script_errors))
 
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                if self.config.get("GENERATE_THUMBNAIL", False):
+                    raise RuntimeError("Wildlife safety gate: AI-generated thumbnails are disabled; use a rights-cleared real wildlife photograph.")
+                if self.config.get("GENERATE_TIMED_IMAGES", False):
+                    raise RuntimeError("Wildlife safety gate: AI-generated timed images are disabled; use rights-cleared, species-verified still photographs.")
+
             # --- Visuals and Audio ---
             if "Generate Thumbnail" in steps_to_run and self.config.get("GENERATE_THUMBNAIL", False) and os.path.exists(image_file):
                 logging.info(f"Skipping Generate Thumbnail, {image_file} already exists.")
