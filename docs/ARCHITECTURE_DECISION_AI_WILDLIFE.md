@@ -59,3 +59,15 @@ This decision does not authorize or claim:
 - AI media generation or rendering.
 - Uploading, scheduling, publishing, deployment, merge, or deletion.
 - Passing tests or real-media validation that have not actually run.
+
+
+## Updated provider assessment — 14 December 2026
+
+The earlier decision to reject local MCP execution remains in force. New research identifies a possible hosted execution route, but not a fully verified end-to-end production system:
+
+- Agnes AI publishes a hosted `agnes-video-v2.0` endpoint and a free/default user class at 1 actual request/minute. The published 500 video-seconds/day quota is associated with paid Token Plan subscriptions; the free/default class has no published daily video-seconds allowance in the reviewed catalog. Treat it as a test candidate only until the account console confirms sustained free output capacity.
+- Standard GitHub Actions runners are free for public repositories and can provide ephemeral cloud processing without local installation. They do not provide persistent storage.
+- Make Free has a 5 MB file-size ceiling and 512 MB/month data transfer. Even if its built-in Google sign-in works without a custom OAuth client, this is not a verified high-quality final MP4 archive route.
+- Buffer's free API supports Facebook, including Facebook Reel post metadata, and its upload service accepts large video files from a server. A guarded Buffer client and mock tests have been added, but no API key is connected and no live post has been created.
+
+Therefore the architecture is now: **Agnes free/default (candidate) → public GitHub Actions ephemeral processor (candidate) → Drive archive (blocked) → Buffer Facebook drafts/scheduling (client code present; live connection blocked)**. Do not enable the production workflow until the free AI quota and a full-size Drive archive path are verified. The user must not be charged or asked to create a Google Cloud project under the current brief.
