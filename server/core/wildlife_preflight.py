@@ -174,6 +174,36 @@ def validate_script_text(script_text: str) -> List[str]:
         errors.append("Script must include [VISUAL CUE] directions.")
     if not re.search(r"\[ON-SCREEN TEXT\]", script_text, re.IGNORECASE):
         errors.append("Script must include [ON-SCREEN TEXT] callouts.")
+
+    table_rows = [
+        line.strip() for line in script_text.splitlines()
+        if line.strip().startswith("|") and line.count("|") >= 3
+    ]
+    data_rows = [
+        line for line in table_rows
+        if not re.match(r"^\|\s*:?-{3,}", line)
+        and "Timestamp" not in line.split("|")[1]
+    ]
+    if not data_rows:
+        errors.append("Script must contain timestamped narration rows, not only a table header.")
+    else:
+        row_times = []
+        for row_number, row in enumerate(data_rows, start=1):
+            if not re.search(r"\[VISUAL CUE\]", row, re.IGNORECASE):
+                errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
+            if not re.search(r"\[ON-SCREEN TEXT\]", row, re.IGNORECASE):
+                errors.append(f"Table row {row_number} is missing its [ON-SCREEN TEXT] callout.")
+            first_cell = row.split("|")[1]
+            timestamp = re.search(r"(\d{1,2}):(\d{2})", first_cell)
+            if not timestamp:
+                errors.append(f"Table row {row_number} is missing a valid mm:ss timestamp.")
+            else:
+                row_times.append(int(timestamp.group(1)) * 60 + int(timestamp.group(2)))
+        for previous, current in zip(row_times, row_times[1:]):
+            interval = current - previous
+            if interval < 3 or interval > 5:
+                errors.append("Visual/timestamp rows must change every 3–5 seconds.")
+                break
     return errors
 
 
