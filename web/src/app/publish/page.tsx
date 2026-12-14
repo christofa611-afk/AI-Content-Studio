@@ -10,7 +10,7 @@ type IntegrationStatus = {
   buffer_api_key_present: boolean;
   buffer_organization_id_present: boolean;
   facebook_channel_id_present: boolean;
-  draft_creation_enabled: boolean;
+  draft_credentials_present: boolean;
   live_connection_verified: boolean;
   scheduled_publishing_enabled: boolean;
   publishing_enabled: boolean;
@@ -74,8 +74,8 @@ export default function PublishPage() {
               <dd className="mt-1 text-sm text-white">{status.facebook_channel_id_present ? "Yes" : "No"}</dd>
             </div>
             <div>
-              <dt className="text-xs text-zinc-500">Buffer draft creation configured</dt>
-              <dd className="mt-1 text-sm text-white">{status.draft_creation_enabled ? "Yes" : "No"}</dd>
+              <dt className="text-xs text-zinc-500">Buffer credentials present</dt>
+              <dd className="mt-1 text-sm text-white">{status.draft_credentials_present ? "Yes" : "No"}</dd>
             </div>
             <div>
               <dt className="text-xs text-zinc-500">Live Buffer API connection verified</dt>
@@ -89,8 +89,7 @@ export default function PublishPage() {
         <h2 className="text-sm font-semibold text-amber-200">Scheduling is deliberately disabled</h2>
         <p className="mt-2 text-sm leading-6 text-zinc-300">
           The repository now contains a Facebook-only Buffer API client and a guarded draft path.
-          No live Buffer API credentials have been connected to this server. Draft creation is
-          available only after credentials are configured; scheduling remains disabled until a
+          No live Buffer API credentials have been connected to this server. Draft creation can be attempted only after credentials are configured and live-verified; scheduling remains disabled until a
           Drive integration independently verifies the archived master. This screen does not
           publish or schedule posts. Human approval remains mandatory.
         </p>
