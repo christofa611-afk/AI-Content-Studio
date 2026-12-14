@@ -13,6 +13,7 @@ from server.core.wildlife_preflight import (
     validate_wildlife_reels,
     write_wildlife_approval_queue,
     probe_video_file,
+    assemble_wildlife_documentary_video,
 )
 
 
