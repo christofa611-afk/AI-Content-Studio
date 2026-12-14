@@ -81,7 +81,7 @@ import hmac
 
 @app.middleware("http")
 async def api_token_auth_middleware(request: Request, call_next):
-    public = {"/health", "/api/session", "/api/social/youtube/callback"}
+    public = {"/health", "/api/session"}
     if request.method != "OPTIONS" and request.url.path.startswith("/api/") and request.url.path not in public:
         if not authenticated(request):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
