@@ -5,6 +5,8 @@ from server.core.wildlife_preflight import (
     validate_footage_records,
     validate_script_structure,
     validate_script_text,
+    validate_photo_records,
+    validate_educational_photo_posts,
 )
 
 
@@ -106,6 +108,73 @@ Facebook Title/Hook Options
 
     def test_script_requires_exact_five_beat_structure(self):
         self.assertTrue(validate_script_structure({"beats": []}))
+
+
+
+
+class WildlifePhotoPostTests(unittest.TestCase):
+    def _photo(self, path, width=1200, height=900):
+        return {
+            "asset_id": "still-001", "provider": "Photographer",
+            "source_id": "photo-source-001", "source_url": "https://example.org/photo",
+            "species_scientific_name": "Panthera leo", "habitat": "African savanna",
+            "observed_behavior": "Adult lion resting in shade",
+            "rights_license": "Written commercial-use licence",
+            "rights_holder": "Photographer Name", "attribution": "Photo: Photographer Name",
+            "width": width, "height": height, "local_path": path,
+            "alt_text": "Adult lion resting beneath an acacia tree",
+        }
+
+    def _post(self):
+        return {
+            "post_id": "PHOTO-001", "photo_asset_id": "still-001",
+            "beats": [
+                {"label": label, "copy": f"Evidence-based beat {index}.", "on_screen_text": "REAL BIOLOGY"}
+                for index, label in enumerate((
+                    "BEAT 1: The Cold-Open Clash & Biological Paradox",
+                    "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
+                    "BEAT 3: The Escalation / Predator Counter-Move",
+                    "BEAT 4: The Verifiable Climax & Resolution",
+                    "BEAT 5: The Ecosystem Loop & Follow Hook",
+                ), start=1)
+            ],
+            "unsaturated_angle": "A",
+            "facebook_hook_options": ["Hook one", "Hook two", "Hook three"],
+            "claims": [{
+                "claim_id": "claim-1", "claim_text": "A verified biological claim.",
+                "source_title": "Field study", "evidence_url": "https://example.org/study",
+                "supports_claim": True,
+            }],
+            "human_reviewed": True,
+        }
+
+    def test_accepts_reviewed_photo_with_matching_image_metadata(self):
+        import os
+        import tempfile
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "approved_media"))
+            image_path = os.path.join(root, "approved_media", "lion.jpg")
+            Image.new("RGB", (1200, 900)).save(image_path, format="JPEG")
+            photo = self._photo("approved_media/lion.jpg")
+            self.assertEqual(validate_photo_records([photo], root), [])
+            self.assertEqual(validate_educational_photo_posts([self._post()], [photo]), [])
+
+    def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            photo = self._photo("../outside/lion.jpg", width=999)
+            errors = validate_photo_records([photo], root)
+            self.assertTrue(any("relative path" in error for error in errors))
+
+    def test_rejects_photo_post_without_five_beats_or_human_review(self):
+        photo = self._photo("approved_media/lion.jpg")
+        post = self._post()
+        post["beats"] = post["beats"][:4]
+        post["human_reviewed"] = False
+        errors = validate_educational_photo_posts([post], [photo])
+        self.assertTrue(any("exactly five" in error for error in errors))
+        self.assertTrue(any("human editorial/photo review" in error for error in errors))
 
 
 if __name__ == "__main__":
