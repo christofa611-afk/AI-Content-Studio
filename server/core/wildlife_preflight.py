@@ -679,7 +679,7 @@ def validate_video_file(path: str, record: Dict[str, Any]) -> Dict[str, Any]:
 def assemble_wildlife_documentary_video(
     documentary_package_path: str, project_root: str, output_path: str
 ) -> str:
-    """Assemble exactly eight minutes of selected, hash-verified wildlife footage.
+    """Assemble the script's 480-second timeline from its explicitly mapped source in-points.
 
     Produces a silent 16:9 video track only. Narration, captions, final editorial
     approval, and publishing remain separate pipeline stages.
@@ -708,58 +708,94 @@ def assemble_wildlife_documentary_video(
     if documentary.get("human_reviewed") is not True or documentary.get("rights_reviewed") is not True:
         raise ValueError("Documentary assembly requires human editorial and rights review.")
     footage = documentary.get("footage")
+    timeline = documentary.get("timeline")
     if not isinstance(footage, list) or not footage:
         raise ValueError("Documentary package contains no selected source footage.")
-    asset_ids = [item.get("asset_id") for item in footage if isinstance(item, dict)]
-    if len(asset_ids) != len(footage) or len(asset_ids) != len(set(asset_ids)):
-        raise ValueError("Documentary package contains malformed or repeated footage assets.")
-
+    if not isinstance(timeline, list) or not timeline:
+        raise ValueError("Documentary package has no script-to-footage timeline mapping.")
+    assets_by_id = {}
     approved = []
-    actual_seconds = 0.0
-    for index, asset in enumerate(footage, start=1):
+    actual_by_id = {}
+    for asset in footage:
+        if not isinstance(asset, dict):
+            raise ValueError("Documentary package contains a malformed footage record.")
+        asset_id = asset.get("asset_id")
+        if not isinstance(asset_id, str) or not asset_id or asset_id in assets_by_id:
+            raise ValueError("Documentary package contains malformed or repeated footage assets.")
         relative_path = asset.get("local_path")
         if not isinstance(relative_path, str) or not relative_path.strip():
-            raise ValueError("Selected documentary footage has no local path.")
+            raise ValueError(f"Selected documentary footage '{asset_id}' has no local path.")
         source_path = os.path.realpath(os.path.join(root, relative_path))
         if os.path.commonpath([root, source_path]) != root or not os.path.isfile(source_path):
-            raise ValueError(f"Selected documentary footage is missing or outside workspace: {asset.get('asset_id')}.")
+            raise ValueError(f"Selected documentary footage is missing or outside workspace: {asset_id}.")
         source_digest = _stream_sha256(source_path)
         if source_digest != asset.get("sha256"):
-            raise ValueError(f"Selected documentary footage changed after preflight: {asset.get('asset_id')}.")
+            raise ValueError(f"Selected documentary footage changed after preflight: {asset_id}.")
         actual = validate_video_file(source_path, asset)
-        actual_seconds += actual["duration_seconds"]
-        normalized_path = os.path.join(root, f"wildlife_documentary_normalized_{index:03d}.mp4")
-        vf = (
-            "scale=1920:1080:force_original_aspect_ratio=decrease,"
-            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
-        )
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-i", source_path, "-vf", vf, "-r", "24",
-                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                "-preset", "fast", "-movflags", "+faststart", normalized_path,
-            ],
-            check=True, capture_output=True,
-        )
+        assets_by_id[asset_id] = {
+            "record": asset,
+            "source_path": source_path,
+            "sha256": source_digest,
+        }
+        actual_by_id[asset_id] = actual
         approved.append({
-            "asset_id": asset["asset_id"],
+            "asset_id": asset_id,
             "local_path": relative_path,
             "sha256": source_digest,
-            "normalized_path": os.path.relpath(normalized_path, root),
             "actual_duration_seconds": actual["duration_seconds"],
         })
-    if actual_seconds < 480:
-        raise ValueError(
-            f"Actual selected source footage totals {actual_seconds:.3f} seconds; 480 seconds are required."
-        )
 
+    expected_start = 0.0
     concat_path = os.path.join(root, "wildlife_documentary_concat.txt")
-    with open(concat_path, "w", encoding="utf-8") as handle:
-        for item in approved:
-            absolute_path = os.path.abspath(os.path.join(root, item["normalized_path"]))
-            if any(character in absolute_path for character in ("'", "\n", "\r", "\\")):
-                raise ValueError("Normalized footage path contains unsupported concat-manifest characters.")
-            handle.write(f"file '{absolute_path}'\n")
+    segment_records = []
+    with open(concat_path, "w", encoding="utf-8") as concat_handle:
+        for index, segment in enumerate(timeline, start=1):
+            if not isinstance(segment, dict):
+                raise ValueError(f"Documentary timeline segment {index} is malformed.")
+            start_seconds = float(segment.get("start_seconds", -1))
+            duration_seconds = float(segment.get("duration_seconds", 0))
+            source_in_seconds = float(segment.get("source_in_seconds", -1))
+            asset_id = segment.get("asset_id")
+            if abs(start_seconds - expected_start) > 0.001 or duration_seconds <= 0 or source_in_seconds < 0:
+                raise ValueError(f"Documentary timeline segment {index} is not contiguous or has invalid timing.")
+            if start_seconds + duration_seconds > 480.001:
+                raise ValueError("Documentary footage timeline extends beyond 08:00.")
+            if asset_id not in assets_by_id:
+                raise ValueError(f"Documentary timeline segment {index} references unapproved footage '{asset_id}'.")
+            actual = actual_by_id[asset_id]
+            if source_in_seconds + duration_seconds > actual["duration_seconds"] + 0.001:
+                raise ValueError(f"Documentary timeline segment {index} exceeds source clip '{asset_id}'.")
+            source_path = assets_by_id[asset_id]["source_path"]
+            segment_path = os.path.join(root, f"wildlife_documentary_segment_{index:03d}.mp4")
+            vf = (
+                "scale=1920:1080:force_original_aspect_ratio=decrease,"
+                "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
+            )
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-i", source_path,
+                    "-ss", f"{source_in_seconds:.3f}", "-t", f"{duration_seconds:.3f}",
+                    "-vf", vf, "-r", "24", "-an", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", "-preset", "fast",
+                    "-movflags", "+faststart", segment_path,
+                ],
+                check=True, capture_output=True,
+            )
+            absolute_segment = os.path.abspath(segment_path)
+            if any(character in absolute_segment for character in ("'", "\n", "\r", "\\")):
+                raise ValueError("Rendered segment path contains unsupported concat-manifest characters.")
+            concat_handle.write(f"file '{absolute_segment}'\n")
+            segment_records.append({
+                "start_seconds": start_seconds,
+                "duration_seconds": duration_seconds,
+                "asset_id": asset_id,
+                "source_in_seconds": source_in_seconds,
+                "rendered_segment_path": os.path.relpath(segment_path, root),
+            })
+            expected_start += duration_seconds
+    if abs(expected_start - 480.0) > 0.001:
+        raise ValueError(f"Documentary footage timeline ends at {expected_start:.3f}s, not 480s.")
+
     subprocess.run(
         [
             "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_path,
@@ -782,6 +818,7 @@ def assemble_wildlife_documentary_video(
         "manifest_sha256": documentary.get("manifest_sha256"),
         "script_sha256": documentary.get("script_sha256"),
         "approved_assets": approved,
+        "timeline_segments": segment_records,
         "assembled_video_path": os.path.relpath(output_real, root),
         "assembled_video_sha256": _stream_sha256(output_real),
         "actual_duration_seconds": final_media["duration_seconds"],
