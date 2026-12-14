@@ -313,6 +313,8 @@ def validate_photo_records(records: Iterable[Dict[str, Any]], project_root: str)
 
 def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_records: Iterable[Dict[str, Any]]) -> List[str]:
     """Require each photo post to use the five-beat editorial structure and sourced claims."""
+    import re
+
     errors: List[str] = []
     posts = list(posts)
     photos = {item.get("asset_id"): item for item in photo_records}
@@ -325,6 +327,8 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
         label = str(post.get("post_id") or f"post {index}")
         if not isinstance(post.get("post_id"), str) or not post.get("post_id", "").strip():
             errors.append(f"{label}: post_id is required.")
+        elif not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", post["post_id"]):
+            errors.append(f"{label}: post_id must use only 1–80 letters, numbers, underscores, or hyphens.")
         elif post["post_id"] in seen_post_ids:
             errors.append(f"{label}: duplicate post_id.")
         else:
