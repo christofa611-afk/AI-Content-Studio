@@ -42,7 +42,8 @@ from server.core.wildlife_preflight import (
     validate_footage_records,
     validate_script_text,
     prepare_educational_photo_posts,
-    render_educational_photo_graphics,
+    prepare_wildlife_reel_package,
+    write_wildlife_approval_queue,
 )
 
 # --- Constants for Pipeline Flow ---
@@ -451,11 +452,20 @@ class Pipeline:
 
             if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
                 photo_manifest = os.path.join(output_dir, "wildlife_photo_manifest.json")
+                reel_manifest = os.path.join(output_dir, "wildlife_reels_manifest.json")
+                photo_package_path = None
+                reel_package_path = None
                 if self.config.get("GENERATE_WILDLIFE_PHOTO_POSTS", False) or os.path.isfile(photo_manifest):
                     photo_package_path = prepare_educational_photo_posts(photo_manifest, output_dir)
-                    logging.info("Validated educational photo post package: %s", photo_package_path)
-                    photo_graphics_receipt = render_educational_photo_graphics(photo_package_path, output_dir)
-                    logging.info("Rendered approval-only real-photo educational graphics: %s", photo_graphics_receipt)
+                    logging.info("Validated original-photo-only educational post package: %s", photo_package_path)
+                if os.path.isfile(reel_manifest):
+                    reel_package_path = prepare_wildlife_reel_package(reel_manifest, output_dir)
+                    logging.info("Validated two-Reel approval package: %s", reel_package_path)
+                if photo_package_path or reel_package_path:
+                    approval_queue_path = write_wildlife_approval_queue(
+                        output_dir, photo_package_path, reel_package_path
+                    )
+                    logging.info("Created human approval-only wildlife queue: %s", approval_queue_path)
 
             if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
                 if self.config.get("GENERATE_THUMBNAIL", False):
