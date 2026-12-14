@@ -158,7 +158,7 @@ def validate_script_text(script_text: str) -> List[str]:
         errors.append("The five required beats are not in the prescribed order.")
     if not re.search(r"Unsaturated Angle\s*[:—-]\s*[ABC]\b", script_text, re.IGNORECASE):
         errors.append("Script must explicitly label Unsaturated Angle A, B, or C.")
-    hook_match = re.search(r"Facebook (?:Title|Hook) Options(.*)", script_text, re.IGNORECASE | re.DOTALL)
+    hook_match = re.search(r"Facebook (?:Title(?:/Hook)?|Hook) Options(.*)", script_text, re.IGNORECASE | re.DOTALL)
     if not hook_match:
         errors.append("Script must include three Facebook title/thumbnail hook options.")
     else:
