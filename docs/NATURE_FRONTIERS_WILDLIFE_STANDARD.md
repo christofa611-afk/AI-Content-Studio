@@ -53,7 +53,7 @@ Every script package must also state:
 ## Production schedule
 
 The channel output targets remain:
-- two 15-second, 9:16 Reels per day;
+- three 15-second, 9:16 Reels per day;
 - two educational, text-led African wildlife image posts per day;
 - one 8-minute, 16:9 documentary per week.
 
