@@ -316,14 +316,19 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
     errors: List[str] = []
     posts = list(posts)
     photos = {item.get("asset_id"): item for item in photo_records}
-    if not posts:
-        return ["No educational photo posts supplied."]
+    if len(posts) != 2:
+        errors.append("Each daily educational photo batch must contain exactly two posts.")
     expected_labels = REQUIRED_BEATS
     seen_photo_assets = set()
+    seen_post_ids = set()
     for index, post in enumerate(posts, start=1):
         label = str(post.get("post_id") or f"post {index}")
         if not isinstance(post.get("post_id"), str) or not post.get("post_id", "").strip():
             errors.append(f"{label}: post_id is required.")
+        elif post["post_id"] in seen_post_ids:
+            errors.append(f"{label}: duplicate post_id.")
+        else:
+            seen_post_ids.add(post["post_id"])
         asset_id = post.get("photo_asset_id")
         if asset_id in seen_photo_assets:
             errors.append(f"{label}: a still photo cannot be reused for multiple posts in the same package.")
@@ -357,11 +362,21 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
             errors.append(f"{label}: exactly three Facebook title/thumbnail hooks are required.")
         if post.get("human_reviewed") is not True:
             errors.append(f"{label}: human editorial/photo review is not confirmed.")
+        title = post.get("graphic_title")
+        if not isinstance(title, str) or not title.strip():
+            errors.append(f"{label}: graphic_title is required.")
+        elif isinstance(hooks, list) and title not in hooks:
+            errors.append(f"{label}: graphic_title must exactly match one of the three approved Facebook hooks.")
+        fact = post.get("graphic_fact")
+        if not isinstance(fact, str) or not fact.strip():
+            errors.append(f"{label}: graphic_fact is required.")
         claims = post.get("claims", [])
         if not isinstance(claims, list):
             errors.append(f"{label}: claims must be a list of evidence records.")
         else:
             errors.extend(validate_claim_records(claims))
+            if isinstance(fact, str) and fact not in [claim.get("claim_text") for claim in claims if isinstance(claim, dict)]:
+                errors.append(f"{label}: graphic_fact must exactly match a sourced claim_text.")
     return errors
 
 
@@ -413,6 +428,12 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
                 "alt_text": photo["alt_text"],
             },
             "beats": post["beats"],
+            "graphic_title": post["graphic_title"],
+            "graphic_fact": post["graphic_fact"],
+            "facebook_caption": "\\n\\n".join(
+                f'{beat["label"]}\\n{beat["copy"]}\\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
+                for beat in post["beats"]
+            ) + f'\\n\\nPhoto: {photo["attribution"]}\\nSource: {photo["source_url"]}',
             "unsaturated_angle": post["unsaturated_angle"],
             "facebook_hook_options": post["facebook_hook_options"],
             "claims": post["claims"],
@@ -427,3 +448,156 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
             "publishing_status": "APPROVAL_REQUIRED",
         }, handle, indent=2, ensure_ascii=False)
     return output_path
+
+
+
+def render_educational_photo_graphics(package_path: str, project_root: str) -> str:
+    """Render two 4:5 educational graphics from approved original photos; no image synthesis."""
+    import json
+    import os
+    import re
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    root = os.path.realpath(project_root)
+    package_real = os.path.realpath(package_path)
+    if os.path.commonpath([root, package_real]) != root or not os.path.isfile(package_real):
+        raise ValueError("Educational photo package must exist inside the project workspace.")
+    with open(package_real, "r", encoding="utf-8") as handle:
+        package = json.load(handle)
+    posts = package.get("posts", [])
+    if len(posts) != 2:
+        raise ValueError("Graphic rendering requires exactly two validated daily photo posts.")
+
+    width, height = 1080, 1350
+    background = (18, 34, 27)
+    foreground = (250, 248, 238)
+    muted = (190, 205, 191)
+    accent = (221, 180, 91)
+    output_dir = os.path.join(root, "photo_graphics")
+    os.makedirs(output_dir, exist_ok=True)
+
+    font_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        "/Library/Fonts/Arial.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+    )
+    bold_candidates = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    )
+    regular_path = next((path for path in font_candidates if os.path.isfile(path)), None)
+    bold_path = next((path for path in bold_candidates if os.path.isfile(path)), regular_path)
+    if not regular_path:
+        raise RuntimeError("No supported TrueType font found; graphic rendering stopped rather than producing unreadable text.")
+
+    def font(path, size):
+        return ImageFont.truetype(path, size=size)
+
+    def wrap(draw, text, selected_font, max_width):
+        words = str(text).split()
+        if not words:
+            return []
+        lines, current = [], words[0]
+        for word in words[1:]:
+            candidate = current + " " + word
+            if draw.textbbox((0, 0), candidate, font=selected_font)[2] <= max_width:
+                current = candidate
+            else:
+                lines.append(current)
+                current = word
+        lines.append(current)
+        return lines
+
+    def fit_lines(draw, text, max_width, max_height, start_size, min_size, line_gap=12, bold=True):
+        path = bold_path if bold else regular_path
+        for size in range(start_size, min_size - 1, -2):
+            selected = font(path, size)
+            lines = wrap(draw, text, selected, max_width)
+            line_height = max(draw.textbbox((0, 0), line, font=selected)[3] for line in lines) + line_gap
+            if len(lines) * line_height <= max_height:
+                return selected, lines, line_height
+        raise ValueError("Graphic text is too long to fit legibly; shorten the approved title or sourced fact.")
+
+    outputs = []
+    for post in posts:
+        photo_path = os.path.realpath(os.path.join(root, post["photo_local_path"]))
+        if os.path.commonpath([root, photo_path]) != root or not os.path.isfile(photo_path):
+            raise ValueError(f"{post['post_id']}: source photograph is missing or outside workspace.")
+        digest = hashlib.sha256()
+        with open(photo_path, "rb") as photo_handle:
+            for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != post["photo_sha256"]:
+            raise ValueError(f"{post['post_id']}: source photograph changed after approval.")
+        with Image.open(photo_path) as source:
+            source = ImageOps.exif_transpose(source).convert("RGB")
+            source.thumbnail((width - 80, 800), Image.Resampling.LANCZOS)
+            canvas = Image.new("RGB", (width, height), background)
+            photo_x = (width - source.width) // 2
+            photo_y = 40 + (800 - source.height) // 2
+            canvas.paste(source, (photo_x, photo_y))
+
+        draw = ImageDraw.Draw(canvas)
+        panel_top = 880
+        draw.rectangle((0, panel_top, width, height), fill=background)
+        draw.rectangle((64, panel_top + 28, 180, panel_top + 36), fill=accent)
+
+        species = post["photo_source"]["species_scientific_name"]
+        species_font = font(bold_path, 28)
+        draw.text((64, panel_top + 58), species, font=species_font, fill=accent)
+
+        title_font, title_lines, title_line_height = fit_lines(
+            draw, post["graphic_title"], width - 128, 170, 56, 38, 8, True
+        )
+        title_y = panel_top + 112
+        for line in title_lines:
+            draw.text((64, title_y), line, font=title_font, fill=foreground)
+            title_y += title_line_height
+
+        fact_font, fact_lines, fact_line_height = fit_lines(
+            draw, post["graphic_fact"], width - 128, 150, 34, 25, 8, False
+        )
+        fact_y = max(title_y + 16, panel_top + 315)
+        for line in fact_lines:
+            draw.text((64, fact_y), line, font=fact_font, fill=muted)
+            fact_y += fact_line_height
+
+        attribution = post["photo_source"]["attribution"]
+        credit_font, credit_lines, credit_line_height = fit_lines(
+            draw, f"PHOTO: {attribution}", width - 128, 70, 22, 16, 5, False
+        )
+        credit_y = max(fact_y + 18, height - 105)
+        if credit_y + len(credit_lines) * credit_line_height > height - 24:
+            raise ValueError(f"{post['post_id']}: photo attribution does not fit; shorten it without removing the rights holder.")
+        for line in credit_lines:
+            draw.text((64, credit_y), line, font=credit_font, fill=muted)
+            credit_y += credit_line_height
+
+        safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", str(post["post_id"])).strip("_")
+        output_path = os.path.join(output_dir, f"{safe_id}.png")
+        canvas.save(output_path, format="PNG", optimize=True)
+        outputs.append({
+            "post_id": post["post_id"],
+            "graphic_path": os.path.relpath(output_path, root).replace("\\", "/"),
+            "graphic_sha256": sha256_file(output_path),
+            "width": width,
+            "height": height,
+            "format": "PNG",
+            "source_photo_sha256": post["photo_sha256"],
+            "caption": post["facebook_caption"],
+            "publishing_status": "APPROVAL_REQUIRED",
+        })
+
+    render_receipt = {
+        "manifest_sha256": package["manifest_sha256"],
+        "graphics": outputs,
+        "publishing_status": "APPROVAL_REQUIRED",
+        "rendering_note": "Original photo fitted without crop or visual synthesis; text overlay only.",
+    }
+    receipt_path = os.path.join(root, "educational_photo_graphics.json")
+    with open(receipt_path, "w", encoding="utf-8") as handle:
+        json.dump(render_receipt, handle, indent=2, ensure_ascii=False)
+    return receipt_path
