@@ -1,4 +1,8 @@
+import os
 import unittest
+from unittest.mock import patch
+
+from server.core.wildlife_evidence import create_review_signature
 
 from server.core.wildlife_preflight import (
     validate_claim_records,
@@ -259,6 +263,32 @@ class WildlifePreflightTests(unittest.TestCase):
         }
         self.assertTrue(any("not been explicitly confirmed" in item
                             for item in validate_claim_records([claim])))
+
+    def test_legacy_claim_validator_requires_and_verifies_signed_review(self):
+        claim = {
+            "claim_id": "signed-claim",
+            "claim_text": "A sourced biological claim.",
+            "source_title": "Peer-reviewed field study",
+            "evidence_url": "https://example.org/study",
+            "source_class": "peer_reviewed",
+            "source_excerpt": "The paper reports the stated observation.",
+            "accessed_date": "2026-12-15",
+            "supports_claim": True,
+        }
+        reviewer_id = "reviewer-test"
+        reviewed_at = "2026-12-15T10:00:00+00:00"
+        key = "test-only-wildlife-hmac-key-32-bytes-min"
+        claim["review_record"] = {
+            "reviewer_id": reviewer_id,
+            "reviewed_at": reviewed_at,
+            "signature": create_review_signature(claim, reviewer_id, reviewed_at, key),
+        }
+        with patch.dict(os.environ, {"WILDLIFE_EVIDENCE_HMAC_KEY": key}):
+            self.assertEqual(validate_claim_records([claim]), [])
+            claim["claim_text"] = "An altered claim."
+            self.assertTrue(any(
+                "signature is invalid" in item for item in validate_claim_records([claim])
+            ))
 
     def test_rejects_script_missing_five_beat_labels(self):
         errors = validate_script_text("A generic wildlife narration.")
