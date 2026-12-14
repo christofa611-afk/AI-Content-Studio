@@ -169,6 +169,16 @@ def test_mcp_gateway_v3_tools_and_approval():
     assert blocked.success is False
     assert blocked.requires_approval_prompt is True
 
+    # Other social platforms are rejected even after the tool-level approval gate.
+    rejected = mcp_registry.execute_tool(
+        "social_publish_dispatcher",
+        {"platform": "instagram", "scheduler": "buffer"},
+        granted_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
+        user_approved=True,
+    )
+    assert rejected.success is False
+    assert "Facebook only" in (rejected.error or "")
+
     # Loudness normalizer executes cleanly
     ok = mcp_registry.execute_tool("loudness_normalizer", {"target_lufs": -14.0})
     assert ok.success is True
