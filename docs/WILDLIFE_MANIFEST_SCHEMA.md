@@ -1,0 +1,59 @@
+# Wildlife manifest required by the Nature Frontiers SA pipeline
+
+When \`WILDLIFE_PRODUCTION_MODE\` is enabled, the pipeline does not use generic AI-generated wildlife video or broad stock-search results. It assembles only local footage files listed in this manifest after metadata and evidence checks pass.
+
+## Location
+
+Create \`wildlife_manifest.json\` inside the topic's project workspace folder, beside \`podcast_script.txt\`. Each \`local_path\` must point to a file inside that same project folder. Absolute paths and paths escaping the project folder are rejected.
+
+## Required structure
+
+\`\`\`json
+{
+  "footage": [
+    {
+      "asset_id": "unique-clip-id",
+      "provider": "Original provider name",
+      "source_id": "Original provider asset ID",
+      "source_url": "https://provider.example/original-asset-page",
+      "species_scientific_name": "Panthera leo",
+      "habitat": "Specific documented African habitat",
+      "observed_behavior": "Precisely describe the visible, reviewed behaviour",
+      "rights_license": "Exact licence name and applicable terms",
+      "rights_holder": "Creator or rights holder",
+      "attribution": "Exact attribution required by the licence",
+      "duration_seconds": 18,
+      "width": 1920,
+      "height": 1080,
+      "local_path": "approved_media/clip_001.mp4"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "claim-001",
+      "claim_text": "Exact biological statement used in narration",
+      "source_title": "Study, field report, or authoritative source title",
+      "evidence_url": "https://source.example/research",
+      "supports_claim": true
+    }
+  ]
+}
+\`\`\`
+
+The values above are an illustration of the required fields, not a real source or a claim that a particular clip or licence has been checked. Replace every example with actual reviewed records.
+
+## What the gate checks
+
+- All required source, species, habitat, behaviour, licence, rights-holder, attribution, duration, dimensions, and local-file fields are present.
+- Source URLs are valid HTTP(S) URLs.
+- Asset IDs, provider source IDs, and source URLs are not duplicated within a package.
+- Every claim has an evidence URL and an explicit human-reviewed \`supports_claim: true\` attestation.
+- Each local media file exists within the project workspace.
+- FFprobe can read the video stream, and actual duration and dimensions match the manifest.
+- FFmpeg normalizes only these listed clips to the selected 16:9 or 9:16 output size.
+
+## Human review remains mandatory
+
+This is not computer vision. A human must inspect each clip against its stated species, habitat, and behaviour and inspect the cited source against each claim. A valid licence label or \`supports_claim: true\` field is not proof by itself. Do not mark a record approved until that review is complete.
+
+The pipeline intentionally fails closed if the manifest is absent or incomplete. It does not download media, infer rights, substitute a similar species, or silently fall back to generic footage.
