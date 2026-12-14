@@ -211,6 +211,11 @@ class MCPPluginRegistry:
                 raise ValueError("This project publishes to Facebook only.")
             if scheduler != "buffer":
                 raise ValueError("Buffer is the only approved scheduler for this project.")
+            if str(p.get("approval_status", "")).upper() == "APPROVED":
+                raise RuntimeError(
+                    "Scheduling is disabled until a Drive integration independently verifies "
+                    "the archived master file and its SHA-256 receipt."
+                )
             from server.core.buffer_facebook import BufferFacebookClient
             client = BufferFacebookClient()
             common = {
@@ -220,14 +225,6 @@ class MCPPluginRegistry:
                 "post_type": str(p.get("post_type", "post")),
                 "ai_disclosure": str(p.get("ai_disclosure", "")),
             }
-            if str(p.get("approval_status", "")).upper() == "APPROVED":
-                post = client.schedule_approved_post(
-                    **common,
-                    due_at=str(p.get("due_at", "")),
-                    approval_reference=str(p.get("approval_reference", "")),
-                    drive_file_id=str(p.get("drive_file_id", "")),
-                )
-                return {"platform": "facebook", "scheduler": "buffer", "status": "scheduled", "post": post}
             post = client.create_draft(**common)
             return {"platform": "facebook", "scheduler": "buffer", "status": "draft_for_human_review", "post": post}
 
