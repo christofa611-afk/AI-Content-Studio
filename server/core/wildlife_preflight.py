@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List
 from urllib.parse import urlparse
+import subprocess
 
 REQUIRED_FOOTAGE_FIELDS = (
     "asset_id", "provider", "source_id", "source_url",
@@ -197,8 +198,7 @@ def validate_script_text(script_text: str, require_asset_mapping: bool = False) 
     table_rows = []
     for line in script_text.splitlines():
         stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
+        if not stripped.startswith("|"):            continue
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
         if len(cells) == 3 and cells[0].lower() == "timestamp":
             header_found = True
@@ -397,8 +397,7 @@ def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_reco
     errors: List[str] = []
     posts = list(posts)
     photos = {item.get("asset_id"): item for item in photo_records}
-    if len(posts) != 2:
-        errors.append("Each daily educational photo batch must contain exactly two posts.")
+    if len(posts) != 2:        errors.append("Each daily educational photo batch must contain exactly two posts.")
     expected_labels = REQUIRED_BEATS
     seen_photo_assets = set()
     seen_post_ids = set()
@@ -597,8 +596,7 @@ def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[D
             str(beat.get("spoken_narration", "")) for beat in beats if isinstance(beat, dict)
         ) if isinstance(beats, list) else ""
         word_count = len(re.findall(r"\b[\w’'-]+\b", narration))
-        if not 30 <= word_count <= 40:
-            errors.append(f"{label}: 15-second Reel narration must contain 30–40 spoken words; found {word_count}.")
+        if not 30 <= word_count <= 40:            errors.append(f"{label}: 15-second Reel narration must contain 30–40 spoken words; found {word_count}.")
         asset_ids = reel.get("footage_asset_ids")
         if not isinstance(asset_ids, list) or not asset_ids:
             errors.append(f"{label}: at least one approved footage_asset_id is required.")
@@ -797,8 +795,7 @@ def assemble_wildlife_documentary_video(
                 "duration_seconds": duration_seconds,
                 "asset_id": asset_id,
                 "source_in_seconds": source_in_seconds,
-                "rendered_segment_path": os.path.relpath(segment_path, root),
-            })
+                "rendered_segment_path": os.path.relpath(segment_path, root),            })
             expected_start += duration_seconds
     if abs(expected_start - 480.0) > 0.001:
         raise ValueError(f"Documentary footage timeline ends at {expected_start:.3f}s, not 480s.")
@@ -997,7 +994,6 @@ def prepare_wildlife_documentary_package(
             raise ValueError(f"Wildlife documentary {label} must be inside the project workspace.")
         if not os.path.isfile(candidate_real):
             raise FileNotFoundError(f"Wildlife documentary {label} is missing.")
-
     with open(manifest_path, "r", encoding="utf-8") as handle:
         manifest = json.load(handle)
     with open(script_path, "r", encoding="utf-8") as handle:
@@ -1198,5 +1194,3 @@ def prepare_wildlife_documentary_package(
     output_path = os.path.join(root, "wildlife_documentary_package.json")
     with open(output_path, "w", encoding="utf-8") as handle:
         json.dump({"documentaries": [package], "publishing_status": "APPROVAL_REQUIRED"},
-                  handle, indent=2, ensure_ascii=False)
-    return output_path
