@@ -397,9 +397,12 @@ class WildlifePhotoPostTests(unittest.TestCase):
             self.assertEqual(validate_educational_photo_posts([self._post(), self._post("002")], [photo, photo2]), [])
 
     def test_rejects_photo_path_traversal_and_wrong_dimensions(self):
-        import tempfile        with tempfile.TemporaryDirectory() as root:
-            photo = self._photo("../outside/lion.jpg", width=999)            errors = validate_photo_records([photo], root)
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            photo = self._photo("../outside/lion.jpg", width=999)
+            errors = validate_photo_records([photo], root)
             self.assertTrue(any("relative path" in error for error in errors))
+            self.assertTrue(any("dimensions" in error.lower() for error in errors))
 
     def test_rejects_photo_post_without_five_beats_or_human_review(self):
         photo = self._photo("approved_media/lion.jpg")
