@@ -219,3 +219,200 @@ def validate_production_package(package: Dict[str, Any]) -> List[str]:
     errors.extend(validate_claim_records(package.get("claims", [])))
     errors.extend(validate_script_structure(package.get("script", {})))
     return errors
+
+
+REQUIRED_PHOTO_FIELDS = (
+    "asset_id", "provider", "source_id", "source_url",
+    "species_scientific_name", "habitat", "observed_behavior",
+    "rights_license", "rights_holder", "attribution",
+    "width", "height", "local_path", "alt_text",
+)
+
+
+def validate_photo_records(records: Iterable[Dict[str, Any]], project_root: str) -> List[str]:
+    """Validate still-photo provenance, rights metadata, file containment and image metadata.
+
+    This does not identify species from pixels or prove licence ownership. Human
+    visual and rights review remains mandatory before an asset is marked reviewed.
+    """
+    import os
+    from PIL import Image
+
+    errors: List[str] = []
+    records = list(records)
+    if not records:
+        return ["No still-photo records supplied; educational photo output is blocked."]
+    root = os.path.realpath(project_root)
+    seen_ids, seen_sources, seen_urls = set(), set(), set()
+    for index, record in enumerate(records, start=1):
+        label = str(record.get("asset_id") or f"photo {index}")
+        for field in REQUIRED_PHOTO_FIELDS:
+            value = record.get(field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                errors.append(f"{label}: missing required photo field '{field}'.")
+        for field in ("asset_id", "provider", "source_id", "species_scientific_name",
+                      "habitat", "observed_behavior", "rights_license", "rights_holder",
+                      "attribution", "local_path", "alt_text"):
+            value = record.get(field)
+            if value is not None and not isinstance(value, str):
+                errors.append(f"{label}: '{field}' must be text.")
+        if record.get("source_url") and not _valid_http_url(record["source_url"]):
+            errors.append(f"{label}: 'source_url' must be an http(s) URL.")
+        for value, seen, field in (
+            (record.get("asset_id"), seen_ids, "asset_id"),
+            (record.get("source_id"), seen_sources, "source_id"),
+            (record.get("source_url"), seen_urls, "source_url"),
+        ):
+            if value:
+                if value in seen:
+                    errors.append(f"{label}: duplicate {field} '{value}'.")
+                seen.add(value)
+        relative = record.get("local_path")
+        if not isinstance(relative, str) or not relative.strip():
+            continue
+        normalized = relative.replace("\\", "/")
+        if normalized.startswith("/") or any(part in ("", ".", "..") for part in normalized.split("/")):
+            errors.append(f"{label}: 'local_path' must be a clean relative path inside the project workspace.")
+            continue
+        path = os.path.realpath(os.path.join(root, relative))
+        try:
+            if os.path.commonpath([root, path]) != root:
+                errors.append(f"{label}: photo path escapes the project workspace.")
+                continue
+        except ValueError:
+            errors.append(f"{label}: photo path is invalid for this workspace.")
+            continue
+        if not os.path.isfile(path):
+            errors.append(f"{label}: photo file does not exist: {relative}.")
+            continue
+        try:
+            with Image.open(path) as image:
+                image.verify()
+            with Image.open(path) as image:
+                actual_width, actual_height = image.size
+                if actual_width <= 0 or actual_height <= 0:
+                    errors.append(f"{label}: image dimensions are invalid.")
+                if record.get("width") is not None and int(record["width"]) != actual_width:
+                    errors.append(f"{label}: image width differs from the manifest.")
+                if record.get("height") is not None and int(record["height"]) != actual_height:
+                    errors.append(f"{label}: image height differs from the manifest.")
+                if image.format not in ("JPEG", "PNG", "WEBP"):
+                    errors.append(f"{label}: unsupported still-image format '{image.format}'.")
+        except Exception as exc:
+            errors.append(f"{label}: image cannot be decoded or verified ({exc}).")
+        for field in ("width", "height"):
+            value = record.get(field)
+            if value is not None:
+                try:
+                    if int(value) <= 0:
+                        errors.append(f"{label}: '{field}' must be greater than zero.")
+                except (TypeError, ValueError):
+                    errors.append(f"{label}: '{field}' must be an integer.")
+    return errors
+
+
+def validate_educational_photo_posts(posts: Iterable[Dict[str, Any]], photo_records: Iterable[Dict[str, Any]]) -> List[str]:
+    """Require each photo post to use the five-beat editorial structure and sourced claims."""
+    errors: List[str] = []
+    posts = list(posts)
+    photos = {item.get("asset_id"): item for item in photo_records}
+    if not posts:
+        return ["No educational photo posts supplied."]
+    expected_labels = REQUIRED_BEATS
+    for index, post in enumerate(posts, start=1):
+        label = str(post.get("post_id") or f"post {index}")
+        asset_id = post.get("photo_asset_id")
+        if asset_id not in photos:
+            errors.append(f"{label}: photo_asset_id does not match a validated photo asset.")
+        beats = post.get("beats")
+        if not isinstance(beats, list) or len(beats) != 5:
+            errors.append(f"{label}: exactly five ordered editorial beats are required.")
+        else:
+            for beat_index, expected in enumerate(expected_labels):
+                beat = beats[beat_index]
+                if not isinstance(beat, dict) or beat.get("label") != expected:
+                    errors.append(f"{label}: beat {beat_index + 1} is missing or out of order.")
+                    continue
+                for field in ("copy", "on_screen_text"):
+                    value = beat.get(field)
+                    if not isinstance(value, str) or not value.strip():
+                        errors.append(f"{label}: beat {beat_index + 1} requires non-empty '{field}'.")
+                text = beat.get("on_screen_text", "")
+                words = text.split() if isinstance(text, str) else []
+                if words and not 2 <= len(words) <= 4:
+                    errors.append(f"{label}: beat {beat_index + 1} on_screen_text must contain 2–4 words.")
+        if post.get("unsaturated_angle") not in ("A", "B", "C"):
+            errors.append(f"{label}: unsaturated_angle must be A, B, or C.")
+        hooks = post.get("facebook_hook_options")
+        if not isinstance(hooks, list) or len(hooks) != 3 or not all(
+            isinstance(item, str) and item.strip() for item in hooks
+        ):
+            errors.append(f"{label}: exactly three Facebook title/thumbnail hooks are required.")
+        if post.get("human_reviewed") is not True:
+            errors.append(f"{label}: human editorial/photo review is not confirmed.")
+        errors.extend(validate_claim_records(post.get("claims", [])))
+    return errors
+
+
+def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> str:
+    """Fail-closed photo workflow: validate source records and write a traceable post package."""
+    import json
+    import os
+    from pathlib import Path
+
+    root = os.path.realpath(project_root)
+    manifest_real = os.path.realpath(manifest_path)
+    if os.path.commonpath([root, manifest_real]) != root:
+        raise ValueError("Educational photo manifest must be inside the project workspace.")
+    if not os.path.isfile(manifest_real):
+        raise FileNotFoundError("Educational photo manifest is missing.")
+    with open(manifest_real, "r", encoding="utf-8") as handle:
+        package = json.load(handle)
+    photos = package.get("photos", [])
+    posts = package.get("posts", [])
+    errors = validate_photo_records(photos, root)
+    errors.extend(validate_educational_photo_posts(posts, photos))
+    if errors:
+        raise ValueError("Educational photo preflight failed: " + " | ".join(errors))
+
+    import hashlib
+    output_posts = []
+    for post in posts:
+        photo = next(item for item in photos if item["asset_id"] == post["photo_asset_id"])
+        photo_path = os.path.realpath(os.path.join(root, photo["local_path"]))
+        digest = hashlib.sha256()
+        with open(photo_path, "rb") as photo_handle:
+            for chunk in iter(lambda: photo_handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        output_posts.append({
+            "post_id": post["post_id"],
+            "photo_asset_id": photo["asset_id"],
+            "photo_local_path": photo["local_path"],
+            "photo_sha256": digest.hexdigest(),
+            "photo_source": {
+                "provider": photo["provider"],
+                "source_id": photo["source_id"],
+                "source_url": photo["source_url"],
+                "species_scientific_name": photo["species_scientific_name"],
+                "habitat": photo["habitat"],
+                "observed_behavior": photo["observed_behavior"],
+                "rights_license": photo["rights_license"],
+                "rights_holder": photo["rights_holder"],
+                "attribution": photo["attribution"],
+                "alt_text": photo["alt_text"],
+            },
+            "beats": post["beats"],
+            "unsaturated_angle": post["unsaturated_angle"],
+            "facebook_hook_options": post["facebook_hook_options"],
+            "claims": post["claims"],
+            "human_reviewed": True,
+            "publishing_status": "APPROVAL_REQUIRED",
+        })
+    output_path = os.path.join(root, "educational_photo_posts.json")
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump({
+            "manifest_sha256": hashlib.sha256(Path(manifest_real).read_bytes()).hexdigest(),
+            "posts": output_posts,
+            "publishing_status": "APPROVAL_REQUIRED",
+        }, handle, indent=2, ensure_ascii=False)
+    return output_path
