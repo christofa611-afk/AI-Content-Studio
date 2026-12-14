@@ -141,7 +141,7 @@ def validate_script_structure(script: Dict[str, Any]) -> List[str]:
 
 
 def validate_script_text(script_text: str) -> List[str]:
-    """Validate the required five-beat script headings and production layout."""
+    """Validate the five-beat documentary script and its timed three-column edit plan."""
     import re
 
     if not isinstance(script_text, str) or not script_text.strip():
@@ -168,49 +168,75 @@ def validate_script_text(script_text: str) -> List[str]:
         ]
         if len(hook_lines) != 3:
             errors.append("Script must include exactly three Facebook title/thumbnail hook options.")
-    if not re.search(r"\|\s*Timestamp\s*\|", script_text, re.IGNORECASE):
-        errors.append("Script must use the required three-column Timestamp table.")
-    if not re.search(r"\[VISUAL CUE\]", script_text, re.IGNORECASE):
-        errors.append("Script must include [VISUAL CUE] directions.")
-    if not re.search(r"\[ON-SCREEN TEXT\]", script_text, re.IGNORECASE):
-        errors.append("Script must include [ON-SCREEN TEXT] callouts.")
 
-    table_rows = [
-        line.strip() for line in script_text.splitlines()
-        if line.strip().startswith("|") and line.count("|") >= 3
-    ]
-    data_rows = [
-        line for line in table_rows
-        if not re.match(r"^\|\s*:?-{3,}", line)
-        and "Timestamp" not in line.split("|")[1]
-    ]
-    if not data_rows:
+    header_found = False
+    table_rows = []
+    for line in script_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) == 3 and cells[0].lower() == "timestamp":
+            header_found = True
+            continue
+        if re.fullmatch(r"\|?\s*:?-{3,}:?\s*\|\s*:?-{3,}:?\s*\|\s*:?-{3,}:?\s*\|?", stripped):
+            continue
+        table_rows.append((stripped, cells))
+    if not header_found:
+        errors.append("Script must use the required three-column Timestamp table.")
+    if not table_rows:
         errors.append("Script must contain timestamped narration rows, not only a table header.")
-    else:
-        row_times = []
-        for row_number, row in enumerate(data_rows, start=1):
-            if not re.search(r"\[VISUAL CUE\]", row, re.IGNORECASE):
-                errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
-            callout = re.search(r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", row, re.IGNORECASE)
-            if not callout:
-                errors.append(f"Table row {row_number} must include a bracketed [ON-SCREEN TEXT] 2–4 word hook.")
-            else:
-                callout_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)?", callout.group(1))
-                if not 2 <= len(callout_words) <= 4:
-                    errors.append(f"Table row {row_number} on-screen hook must contain 2–4 words.")
-            first_cell = row.split("|")[1]
-            timestamp = re.search(r"(\d{1,2}):(\d{2})", first_cell)
-            if not timestamp:
-                errors.append(f"Table row {row_number} is missing a valid mm:ss timestamp.")
-            else:
-                row_times.append(int(timestamp.group(1)) * 60 + int(timestamp.group(2)))
+
+    row_times = []
+    beat_rows = set()
+    for row_number, (row, cells) in enumerate(table_rows, start=1):
+        if len(cells) != 3:
+            errors.append(f"Table row {row_number} must contain exactly three columns: timestamp, visual/callout, narration.")
+            continue
+        timestamp_match = re.fullmatch(
+            r"(\d{1,2}):([0-5]\d)(?:\s*[–-]\s*(\d{1,2}):([0-5]\d))?",
+            cells[0],
+        )
+        if not timestamp_match:
+            errors.append(f"Table row {row_number} is missing a valid mm:ss timestamp or time range.")
+            continue
+        start_seconds = int(timestamp_match.group(1)) * 60 + int(timestamp_match.group(2))
+        row_times.append(start_seconds)
+        if timestamp_match.group(3) is not None:
+            end_seconds = int(timestamp_match.group(3)) * 60 + int(timestamp_match.group(4))
+            if end_seconds <= start_seconds:
+                errors.append(f"Table row {row_number} time range must end after it starts.")
+        visual_cell = cells[1]
+        narration_cell = cells[2]
+        if not re.search(r"\[VISUAL CUE\]", visual_cell, re.IGNORECASE):
+            errors.append(f"Table row {row_number} is missing its [VISUAL CUE].")
+        callout = re.search(r"\[ON-SCREEN TEXT\]\s*\[([^\]]+)\]", visual_cell, re.IGNORECASE)
+        if not callout:
+            errors.append(f"Table row {row_number} must include a bracketed [ON-SCREEN TEXT] 2–4 word hook.")
+        else:
+            callout_words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)?", callout.group(1))
+            if not 2 <= len(callout_words) <= 4:
+                errors.append(f"Table row {row_number} on-screen hook must contain 2–4 words.")
+        if not narration_cell.strip():
+            errors.append(f"Table row {row_number} has no spoken narration.")
+        for beat_number in range(1, 6):
+            if re.search(rf"\bBEAT\s*{beat_number}\b", visual_cell, re.IGNORECASE):
+                beat_rows.add(beat_number)
+
+    if row_times:
+        if row_times[0] != 0:
+            errors.append("Documentary visual timeline must begin at 00:00.")
+        if row_times != sorted(row_times) or len(set(row_times)) != len(row_times):
+            errors.append("Documentary timestamps must be strictly increasing.")
         for previous, current in zip(row_times, row_times[1:]):
             interval = current - previous
             if interval < 3 or interval > 5:
                 errors.append("Visual/timestamp rows must change every 3–5 seconds.")
                 break
+    for beat_number in range(1, 6):
+        if beat_number not in beat_rows:
+            errors.append(f"Timed visual rows must explicitly identify BEAT {beat_number}; headings alone are not enough.")
     return errors
-
 
 def validate_production_package(package: Dict[str, Any]) -> List[str]:
     """Aggregate preflight blockers before footage can enter assembly."""
