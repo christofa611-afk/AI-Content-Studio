@@ -40,6 +40,32 @@ class WildlifePreflightTests(unittest.TestCase):
         self.assertTrue(any("duplicate source_id" in item for item in errors))
         self.assertTrue(any("duplicate source_url" in item for item in errors))
 
+    def test_rejects_workspace_path_traversal(self):
+        record = {
+            "asset_id": "clip-1", "provider": "Pexels", "source_id": "123",
+            "source_url": "https://example.org/clip",
+            "species_scientific_name": "Panthera leo", "habitat": "savanna",
+            "observed_behavior": "walking", "rights_license": "Example licence",
+            "rights_holder": "Creator", "attribution": "Creator / provider",
+            "duration_seconds": 12, "width": 1920, "height": 1080,
+            "local_path": "../outside/clip.mp4",
+        }
+        errors = validate_footage_records([record])
+        self.assertTrue(any("must be relative" in item for item in errors))
+
+    def test_rejects_non_http_source_url(self):
+        record = {
+            "asset_id": "clip-1", "provider": "Pexels", "source_id": "123",
+            "source_url": "javascript:alert(1)",
+            "species_scientific_name": "Panthera leo", "habitat": "savanna",
+            "observed_behavior": "walking", "rights_license": "Example licence",
+            "rights_holder": "Creator", "attribution": "Creator / provider",
+            "duration_seconds": 12, "width": 1920, "height": 1080,
+            "local_path": "approved_media/clip.mp4",
+        }
+        errors = validate_footage_records([record])
+        self.assertTrue(any("http(s) URL" in item for item in errors))
+
     def test_claim_requires_confirmed_source_support(self):
         claim = {
             "claim_id": "claim-1", "claim_text": "A biological claim",
