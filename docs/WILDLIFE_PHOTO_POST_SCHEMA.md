@@ -33,8 +33,8 @@ Place `wildlife_photo_manifest.json` inside the topic workspace, beside `podcast
       "post_id": "PHOTO-001",
       "photo_asset_id": "unique-still-id",
       "unsaturated_angle": "A",
-      "graphic_title": "One of the three approved Facebook hook options",
-      "graphic_fact": "Exact text of one factual claim listed below",
+      "selected_hook": "One of the three approved Facebook hook options",
+      "featured_fact": "Exact text of one factual claim listed below",
       "beats": [
         {
           "label": "BEAT 1: The Cold-Open Clash & Biological Paradox",
@@ -94,13 +94,22 @@ The example is a schema illustration, not a verified lion photograph, source, cl
 - Every beat requires copy and a 2–4 word on-screen text callout.
 - Each daily batch contains exactly two posts, with two different approved still photographs and unique post IDs.
 - Each post labels Unsaturated Angle A, B, or C and supplies exactly three Facebook title/thumbnail hooks.
-- `graphic_title` must exactly match one of that post's three approved hooks.
-- `graphic_fact` must exactly match the text of one evidence-backed `claim_text`; the renderer will not invent or rewrite a biological fact.
+- `selected_hook` must exactly match one of that post's three approved hooks.
+- `featured_fact` must exactly match the text of one evidence-backed `claim_text`; the renderer will not invent or rewrite a biological fact.
 - Every factual claim needs an evidence URL and an explicit human-reviewed `supports_claim: true`.
 - Each post must carry `human_reviewed: true`. This is an attestation, not automated proof.
 
-On success the pipeline writes `educational_photo_posts.json`, including the still-photo SHA-256, source and rights metadata, five-beat copy, five-beat Facebook caption, selected headline, sourced graphic fact, claim records, and `APPROVAL_REQUIRED` status. It then renders two 1080×1350 PNG graphics into `photo_graphics/` and writes `educational_photo_graphics.json` with graphic hashes, source-photo hashes, captions, and `APPROVAL_REQUIRED` status. The original photograph is fitted inside the graphic without cropping or image synthesis; only typography and a solid information panel are added. The graphic prints the exact source title supporting its selected biological fact and the required photo attribution; the caption and receipt retain the evidence URL. The renderer stops if the source photograph changes after validation, text cannot fit legibly, or attribution cannot fit. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
+On success the pipeline writes `educational_photo_posts.json` with the original photograph path and SHA-256, source and rights metadata, five-beat copy, a five-beat Facebook caption, selected headline, sourced biological fact, claim records, and `APPROVAL_REQUIRED` status. The final image deliverable is the original approved photograph file only. No crop, resize, overlay, typography, panel, border, filter, collage, AI generation, or image synthesis is applied. The caption contains the selected headline, five beats, photo attribution/source URL, and biological evidence title/URL. It does not send anything to Facebook or Buffer. A human must still inspect the actual image, verify the species/behaviour, check the source against each claim, and confirm the rights grant permits the intended use.
 
 ## Relationship to the existing five-beat script
 
 The same five named beats, Unsaturated Angle A/B/C, and exactly three Facebook hooks are required. The photo is one genuine still image; beat copy must not imply that a multi-stage hunt or action is visible when the photograph does not show it. The workflow does not weaken the video-footage manifest, source checks, script checks, or assembly receipt.
+
+
+## Two daily Reels
+
+Place `wildlife_reels_manifest.json` in the topic workspace to prepare two Reels. It must contain exactly two 15-second Reel records, each with five ordered beats, 30–40 spoken words, Unsaturated Angle A/B/C, exactly three approved Facebook hooks and one selected hook, one or more footage asset IDs from the rights-checked footage records, evidence-backed claims, and `human_reviewed: true`. The pipeline validates the same species, habitat, observed behaviour, source, licence, rights holder and attribution fields as the documentary footage workflow. It writes `wildlife_reel_package.json` with original clip paths, SHA-256 values, captions, five-beat narration, 9:16 intent and `APPROVAL_REQUIRED`. It does not render, upload, schedule or publish Reels.
+
+## Shared approval queue
+
+When a photo or Reel manifest is present, the pipeline creates `wildlife_approval_queue.json`. Photo entries reference the untouched original photograph; Reel entries reference approved source clips and the validated script package. Every item remains `APPROVAL_REQUIRED` and requires a human decision. No publishing action is triggered.
