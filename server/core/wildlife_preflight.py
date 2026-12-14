@@ -584,9 +584,12 @@ def validate_wildlife_reels(reels: Iterable[Dict[str, Any]], footage: Iterable[D
         if not isinstance(asset_ids, list) or not asset_ids:
             errors.append(f"{label}: at least one approved footage_asset_id is required.")
         else:
-            if len(asset_ids) != len(set(asset_ids)):
+            valid_asset_ids = [item for item in asset_ids if isinstance(item, str) and item.strip()]
+            if len(valid_asset_ids) != len(asset_ids):
+                errors.append(f"{label}: footage_asset_ids must contain non-empty text IDs.")
+            if len(valid_asset_ids) != len(set(valid_asset_ids)):
                 errors.append(f"{label}: a footage asset cannot be repeated within the same Reel.")
-            for asset_id in asset_ids:
+            for asset_id in valid_asset_ids:
                 if asset_id not in footage_by_id:
                     errors.append(f"{label}: footage asset '{asset_id}' is not in the approved footage manifest.")
         claims = reel.get("claims")
