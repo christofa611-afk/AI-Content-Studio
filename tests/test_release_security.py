@@ -70,8 +70,8 @@ def test_conversion_ignores_client_filename(tmp_path):
     assert run.call_args.args[0][-1] == result["path"]
 
 def test_youtube_routes_are_not_exposed_and_buffer_status_is_safe():
-    assert client.get("/api/social/youtube/callback?code=example").status_code == 404
-    assert authorized.get("/api/publish/youtube", json={}).status_code == 404
+    assert authorized.get("/api/social/youtube/callback?code=example").status_code == 404
+    assert authorized.post("/api/publish/youtube", json={}).status_code == 404
     status = authorized.get("/api/social/status")
     assert status.status_code == 200
     payload = status.json()
