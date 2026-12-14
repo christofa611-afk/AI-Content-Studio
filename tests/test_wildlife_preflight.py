@@ -109,6 +109,56 @@ Facebook Title/Hook Options
 """
         self.assertEqual(validate_script_text(script), [])
 
+    def _valid_timed_five_beat_script(self):
+        return """
+Unsaturated Angle: B
+| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
+| --- | --- | --- |
+| 00:00 | BEAT 1 [VISUAL CUE] lion and prey [ON-SCREEN TEXT] [OPENING PARADOX] | A documented opening. |
+| 00:04 | BEAT 2 [VISUAL CUE] close-up [ON-SCREEN TEXT] [TACTICAL ADVANTAGE] | The verified mechanism. |
+| 00:08 | BEAT 3 [VISUAL CUE] response [ON-SCREEN TEXT] [COUNTER MOVE] | The documented response. |
+| 00:12 | BEAT 4 [VISUAL CUE] outcome [ON-SCREEN TEXT] [VERIFIED RESOLUTION] | The sourced resolution. |
+| 00:16 | BEAT 5 [VISUAL CUE] ecosystem [ON-SCREEN TEXT] [ECOSYSTEM LINK] | The evidence-based follow hook. |
+**BEAT 1: The Cold-Open Clash & Biological Paradox**
+**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
+**BEAT 3: The Escalation / Predator Counter-Move**
+**BEAT 4: The Verifiable Climax & Resolution**
+**BEAT 5: The Ecosystem Loop & Follow Hook**
+Facebook Title/Hook Options
+- Hook one
+- Hook two
+- Hook three
+"""
+
+    def test_rejects_missing_beat_marker_in_timed_rows(self):
+        script = self._valid_timed_five_beat_script().replace("BEAT 3 [VISUAL CUE]", "[VISUAL CUE]")
+        errors = validate_script_text(script)
+        self.assertTrue(any("Timed visual rows must explicitly identify BEAT 3" in item for item in errors))
+
+    def test_rejects_extra_documentary_table_column(self):
+        script = self._valid_timed_five_beat_script().replace(
+            "| 00:00 | BEAT 1", "| 00:00 | EXTRA | BEAT 1", 1
+        )
+        errors = validate_script_text(script)
+        self.assertTrue(any("exactly three columns" in item for item in errors))
+
+    def test_rejects_non_increasing_documentary_timestamps(self):
+        script = self._valid_timed_five_beat_script().replace("| 00:04 |", "| 00:00 |", 1)
+        errors = validate_script_text(script)
+        self.assertTrue(any("strictly increasing" in item for item in errors))
+
+    def test_rejects_empty_spoken_narration_cell(self):
+        script = self._valid_timed_five_beat_script().replace(
+            "| A documented opening. |", "|   |", 1
+        )
+        errors = validate_script_text(script)
+        self.assertTrue(any("has no spoken narration" in item for item in errors))
+
+    def test_rejects_invalid_seconds_in_documentary_timestamp(self):
+        script = self._valid_timed_five_beat_script().replace("| 00:04 |", "| 00:64 |", 1)
+        errors = validate_script_text(script)
+        self.assertTrue(any("valid mm:ss timestamp" in item for item in errors))
+
     def test_script_requires_exact_five_beat_structure(self):
         self.assertTrue(validate_script_structure({"beats": []}))
 
