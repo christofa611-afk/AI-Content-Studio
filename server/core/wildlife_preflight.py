@@ -430,10 +430,10 @@ def prepare_educational_photo_posts(manifest_path: str, project_root: str) -> st
             "beats": post["beats"],
             "graphic_title": post["graphic_title"],
             "graphic_fact": post["graphic_fact"],
-            "facebook_caption": "\\n\\n".join(
-                f'{beat["label"]}\\n{beat["copy"]}\\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
+            "facebook_caption": "\n\n".join(
+                f'{beat["label"]}\n{beat["copy"]}\n[ON-SCREEN TEXT] {beat["on_screen_text"]}'
                 for beat in post["beats"]
-            ) + f'\\n\\nPhoto: {photo["attribution"]}\\nSource: {photo["source_url"]}',
+            ) + f'\n\nPhoto: {photo["attribution"]}\nSource: {photo["source_url"]}',
             "unsaturated_angle": post["unsaturated_angle"],
             "facebook_hook_options": post["facebook_hook_options"],
             "claims": post["claims"],
@@ -456,6 +456,7 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
     import json
     import os
     import re
+    import hashlib
     from PIL import Image, ImageDraw, ImageFont, ImageOps
 
     root = os.path.realpath(project_root)
@@ -492,6 +493,13 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
     bold_path = next((path for path in bold_candidates if os.path.isfile(path)), regular_path)
     if not regular_path:
         raise RuntimeError("No supported TrueType font found; graphic rendering stopped rather than producing unreadable text.")
+
+    def file_sha256(path):
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     def font(path, size):
         return ImageFont.truetype(path, size=size)
@@ -582,7 +590,7 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
         outputs.append({
             "post_id": post["post_id"],
             "graphic_path": os.path.relpath(output_path, root).replace("\\", "/"),
-            "graphic_sha256": hashlib.sha256(open(output_path, "rb").read()).hexdigest(),
+            "graphic_sha256": file_sha256(output_path),
             "width": width,
             "height": height,
             "format": "PNG",
