@@ -109,32 +109,18 @@ class BufferFacebookTests(unittest.TestCase):
         self.assertTrue(input_data["aiAssisted"])
         self.assertFalse(input_data["needsApproval"])
 
-    def test_scheduling_requires_human_approval_and_drive_archive(self):
+    def test_scheduling_fails_closed_until_real_verifiers_exist(self):
         client = self.client()
         due = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
-        args = {
-            "text": "AI-generated visual reconstruction. Verified wildlife facts.",
-            "asset_id": "asset-1", "media_type": "video", "post_type": "reel",
-            "ai_disclosure": "AI-generated visual reconstruction.", "due_at": due,
-        }
-        with self.assertRaisesRegex(BufferIntegrationError, "approval reference"):
-            client.schedule_approved_post(**args, approval_reference="", drive_file_id="drive-1")
-        with self.assertRaisesRegex(BufferIntegrationError, "Google Drive file ID"):
-            client.schedule_approved_post(**args, approval_reference="APPROVED-1", drive_file_id="")
-
-    def test_scheduling_requires_timezone_and_future_time(self):
-        client = self.client()
-        args = {
-            "text": "AI-generated visual reconstruction. Verified wildlife facts.",
-            "asset_id": "asset-1", "media_type": "video", "post_type": "reel",
-            "ai_disclosure": "AI-generated visual reconstruction.",
-            "approval_reference": "APPROVED-1", "drive_file_id": "drive-1",
-        }
-        with self.assertRaisesRegex(BufferIntegrationError, "timezone"):
-            client.schedule_approved_post(**args, due_at="2026-12-15T09:00:00")
-        past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-        with self.assertRaisesRegex(BufferIntegrationError, "future"):
-            client.schedule_approved_post(**args, due_at=past)
+        # These strings are deliberately insufficient proof of a human approval
+        # or a real Google Drive archive. The method must never call Buffer.
+        with self.assertRaisesRegex(BufferIntegrationError, "disabled until a trusted human-approval record"):
+            client.schedule_approved_post(
+                "AI-generated visual reconstruction. Verified animal biology.",
+                "asset-1", "video", "reel",
+                "AI-generated visual reconstruction.", due,
+                "APPROVED-BUT-UNVERIFIED", "FAKE-DRIVE-ID",
+            )
 
     def test_rejects_non_disclosed_ai_and_reel_image(self):
         client = self.client()
@@ -146,28 +132,19 @@ class BufferFacebookTests(unittest.TestCase):
                 "AI-generated visual reconstruction.",
             )
 
-    def test_approved_post_uses_custom_schedule_and_archive_gate(self):
-        captured = {}
-        def opener(request, timeout=0):
-            captured["payload"] = json.loads(request.data.decode("utf-8"))
-            response = {"data": {"createPost": {"post": {
-                "id": "scheduled-1", "status": "buffer", "dueAt": "2026-12-15T09:00:00+00:00",
-                "channelId": "facebook-page-test"
-            }}}}
-            return FakeResponse(json.dumps(response).encode())
+    def test_schedule_never_calls_buffer_even_with_nonempty_placeholders(self):
+        def forbidden_opener(request, timeout=0):
+            raise AssertionError("A scheduled Buffer request must not be sent.")
 
-        disclosure = "AI-generated visual reconstruction."
+        client = self.client(forbidden_opener)
         due = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
-        post = self.client(opener).schedule_approved_post(
-            f"{disclosure} Verified animal biology.",
-            "asset-2", "image", "post", disclosure, due, "APPROVED-42", "drive-file-42",
-        )
-        input_data = captured["payload"]["variables"]["input"]
-        self.assertEqual(post["id"], "scheduled-1")
-        self.assertFalse(input_data["saveToDraft"])
-        self.assertEqual(input_data["mode"], "customScheduled")
-        self.assertEqual(input_data["metadata"]["facebook"]["type"], "post")
-        self.assertIn("dueAt", input_data)
+        with self.assertRaisesRegex(BufferIntegrationError, "independently verified Google Drive archive receipt"):
+            client.schedule_approved_post(
+                "AI-generated visual reconstruction. Verified animal biology.",
+                "asset-2", "image", "post",
+                "AI-generated visual reconstruction.", due,
+                "APPROVED-42", "drive-file-42",
+            )
 
 
 if __name__ == "__main__":
