@@ -1,0 +1,56 @@
+import unittest
+
+from server.core.wildlife_preflight import (
+    validate_claim_records,
+    validate_footage_records,
+    validate_script_structure,
+)
+
+
+class WildlifePreflightTests(unittest.TestCase):
+    def test_rejects_empty_footage(self):
+        self.assertTrue(validate_footage_records([]))
+
+    def test_rejects_missing_species_and_rights(self):
+        record = {
+            "asset_id": "clip-1", "provider": "Pexels", "source_id": "123",
+            "source_url": "https://example.org/clip", "habitat": "savanna",
+            "observed_behavior": "stalking", "duration_seconds": 12,
+            "width": 1920, "height": 1080,
+        }
+        errors = validate_footage_records([record])
+        self.assertTrue(any("species_scientific_name" in item for item in errors))
+        self.assertTrue(any("rights_license" in item for item in errors))
+        self.assertTrue(any("rights_holder" in item for item in errors))
+
+    def test_rejects_duplicate_source(self):
+        base = {
+            "provider": "Pexels", "source_url": "https://example.org/clip",
+            "species_scientific_name": "Panthera leo", "habitat": "savanna",
+            "observed_behavior": "walking", "rights_license": "Example license",
+            "rights_holder": "Creator", "attribution": "Creator / provider",
+            "duration_seconds": 12, "width": 1920, "height": 1080,
+        }
+        records = [
+            dict(base, asset_id="a", source_id="same"),
+            dict(base, asset_id="b", source_id="same"),
+        ]
+        errors = validate_footage_records(records)
+        self.assertTrue(any("duplicate source_id" in item for item in errors))
+        self.assertTrue(any("duplicate source_url" in item for item in errors))
+
+    def test_claim_requires_confirmed_source_support(self):
+        claim = {
+            "claim_id": "claim-1", "claim_text": "A biological claim",
+            "source_title": "Field study", "evidence_url": "https://example.org/study",
+            "supports_claim": False,
+        }
+        self.assertTrue(any("not been explicitly confirmed" in item
+                            for item in validate_claim_records([claim])))
+
+    def test_script_requires_exact_five_beat_structure(self):
+        self.assertTrue(validate_script_structure({"beats": []}))
+
+
+if __name__ == "__main__":
+    unittest.main()
