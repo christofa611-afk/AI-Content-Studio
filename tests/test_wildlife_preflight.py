@@ -745,6 +745,48 @@ Facebook Title/Hook Options
                     prepare_wildlife_documentary_package(manifest_path, script_path, root)
 
 
+    def test_documentary_assembler_refuses_preexisting_generated_artifacts(self):
+        import json
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        collision_cases = (
+            ("documentary-final.mp4", "documentary output"),
+            ("wildlife_documentary_concat.txt", "concat manifest"),
+            ("wildlife_assembly_receipt.json", "assembly receipt"),
+            ("wildlife_documentary_segment_001.mp4", "documentary segment"),
+        )
+        for filename, expected_error in collision_cases:
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as root:
+                package_path = os.path.join(root, "validated-package.json")
+                output_path = os.path.join(root, "documentary-final.mp4")
+                with open(package_path, "w", encoding="utf-8") as handle:
+                    json.dump({"documentaries": [{
+                        "documentary_id": "DOC-COLLISION-TEST",
+                        "target_duration_seconds": 480,
+                        "aspect_ratio": "16:9",
+                        "human_reviewed": True,
+                        "rights_reviewed": True,
+                        "footage": [{"asset_id": "clip-1"}],
+                        "timeline": [{
+                            "start_seconds": 0,
+                            "duration_seconds": 480,
+                            "asset_id": "clip-1",
+                            "source_in_seconds": 0,
+                        }],
+                    }]}, handle)
+                existing_path = os.path.join(root, filename)
+                with open(existing_path, "wb") as handle:
+                    handle.write(b"preserve-existing-user-data")
+
+                with patch("server.core.wildlife_preflight.subprocess.run") as run_ffmpeg:
+                    with self.assertRaisesRegex(FileExistsError, expected_error):
+                        assemble_wildlife_documentary_video(package_path, root, output_path)
+                    run_ffmpeg.assert_not_called()
+                with open(existing_path, "rb") as handle:
+                    self.assertEqual(handle.read(), b"preserve-existing-user-data")
+
     def test_documentary_is_added_to_the_shared_approval_queue(self):
         import json
         import os
