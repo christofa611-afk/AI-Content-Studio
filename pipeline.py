@@ -796,6 +796,8 @@ class Pipeline:
             if "Create Final Video" in steps_to_run and not os.path.exists(final_video_file):
                 self.update_status(10, "⏳", 0.2)
                 aspect = self.config.get("VIDEO_ASPECT_RATIO", "16:9")
+                if self.config.get("WILDLIFE_PRODUCTION_MODE", False) and aspect != "16:9":
+                    raise RuntimeError("Wildlife documentary output must remain 16:9; vertical/square output is not permitted.")
                 if aspect == "9:16": output_size = "1080x1920"
                 elif aspect == "1:1": output_size = "1080x1080"
                 else: output_size = "1920x1080"
@@ -914,11 +916,14 @@ class Pipeline:
                         logging.debug(f"Final Filter Chain: {final_filter_chain}")
                         ffmpeg_cmd.extend(["-filter_complex", final_filter_chain])
                     
+                    if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                        ffmpeg_cmd.extend(["-af", "apad"])
                     ffmpeg_cmd.extend([
                         "-map", final_video_map_tag,
-                        "-map", f"{audio_map_index}:a:0", 
+                        "-map", f"{audio_map_index}:a:0",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                        "-t", str(audio_len), raw_video_file
+                        "-t", "480" if self.config.get("WILDLIFE_PRODUCTION_MODE", False) else str(audio_len),
+                        raw_video_file
                     ])
                     
                     logging.debug(f"Executing FFMPEG command: {' '.join(ffmpeg_cmd)}")
@@ -986,6 +991,21 @@ class Pipeline:
                 self.update_status(10, "✅", 1.0)
             else:
                 self.update_status(10, "⏭️", 1.0)
+
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False) and "Create Final Video" in steps_to_run:
+                if not os.path.isfile(final_video_file):
+                    raise RuntimeError("Wildlife final render failed: final documentary MP4 is missing.")
+                final_info = probe_video_file(final_video_file)
+                if abs(final_info["duration_seconds"] - 480.0) > 0.5:
+                    raise RuntimeError(
+                        f"Wildlife final render must be exactly 480 seconds; found {final_info['duration_seconds']:.3f}."
+                    )
+                if final_info["width"] != 1920 or final_info["height"] != 1080:
+                    raise RuntimeError("Wildlife final render must be 1920x1080 (16:9).")
+                if not final_info.get("has_audio"):
+                    raise RuntimeError("Wildlife final render must contain the narration audio stream.")
+                logging.info("Final wildlife documentary verified: 480 seconds, 1920x1080, with audio.")
+
             self._check_stop()
 
             # --- Final Metadata (RUNS BEFORE TIMESTAMPS) ---
