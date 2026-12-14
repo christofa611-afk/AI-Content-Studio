@@ -14,19 +14,21 @@
 
 ## 2. Free hosted AI video generation
 
-**Status: NOT VERIFIED / BLOCKED.**
+**Status: PROVIDER CANDIDATE FOUND; SUSTAINABLE FREE QUOTA NOT VERIFIED.**
 
-Free trials and time-limited free model offers are not proof of a sustainable allowance for this project's weekly 8-minute documentary plus three 15-second Reels every day. No provider has been proven here to cover the required duration, retries, export rights, automation, retention, and ongoing free usage. No account has been created and no generation API has been called.
+The official Agnes AI catalog lists hosted text-to-video model `agnes-video-v2.0` and a Free/default access class limited to 1 actual video request per minute. The published 500 generated-video-seconds/day quota belongs to its paid Token Plan; the Free/default class has no published daily output-seconds allowance in the reviewed catalog. This project needs at least 795 generated-video seconds/week before retries. Agnes is therefore a valid candidate for a controlled account-level test, but not yet a verified production-capacity solution. No API key was created or connected and no generation API was called.
+
+Public GitHub Actions standard runners are free and unlimited for public repositories, making an ephemeral cloud processing runner a viable candidate. This does not provide persistent media storage or Drive archiving. See `docs/PROVIDER_AND_STORAGE_EVALUATION.md`.
 
 ## 3. Google Drive automation
 
-**Status: BLOCKED.**
+**Status: BLOCKED FOR FINAL VIDEO MASTERS.**
 
-The Google Drive ChatGPT connector is disabled by administrator policy in this environment. Google's official Drive API quickstarts require a Google Cloud project and OAuth setup. This conflicts with the user's no-Google-Cloud rule. No Drive connection, upload, or archive verification exists.
+The Google Drive ChatGPT connector is disabled by administrator policy in this environment. Make offers a Google Drive connector, and its newer documentation indicates built-in Google sign-in may work without a custom OAuth client; the indexed documentation is inconsistent, so the user's actual account flow still needs checking. More importantly, Make Free caps file size at 5 MB, scenario execution at 5 minutes, and data transfer at 512 MB/month. This is not a suitable route for high-quality eight-minute MP4 masters. No Drive connection, upload, or archive verification exists.
 
 ## 4. Buffer / Facebook
 
-**Status: Buffer account verified; repository integration NOT IMPLEMENTED.**
+**Status: ACCOUNT VERIFIED; GUARDED CLIENT IMPLEMENTED; LIVE CONNECTION NOT VERIFIED.**
 
 Verified through the connected Buffer account:
 - The organization has a Free plan and a limit of 10 scheduled posts per channel.
@@ -37,6 +39,8 @@ Verified through the connected Buffer account:
 
 The cadence requires five daily items plus one weekly documentary (36 content items per seven-day cycle). A rolling queue is required because the connected Free plan permits only 10 scheduled posts at a time. The existing schedule must be revised only after the user approves the times. No queue changes were made. The Buffer account connected to ChatGPT is not the same as a Buffer API credential installed in this repository's server.
 
+A server-side Buffer GraphQL/TUS client is now present in `server/core/buffer_facebook.py`. It supports media upload, Facebook Reel/image draft creation, and custom-time scheduling behind required approval and Drive-file-ID checks. Tests use mocked responses only. No Buffer API key has been added to repository secrets or server environment; no live upload, draft, schedule, or publication has been performed. The UI remains disabled. The client requires a Drive file ID but cannot independently verify the file/hash; that must be supplied by a real Drive archiver.
+
 ## 5. Real content production
 
 **Status: NOT STARTED.**
@@ -46,3 +50,6 @@ No genuine AI-generated wildlife video/image asset, narrated render, final docum
 ## 6. Safety and non-actions
 
 No credentials were written to the repository. No Google Cloud project was created. No local software was installed. No Buffer posts were created or published. No files were deleted. No deployment or merge was performed. YouTube is disabled in the publishing router.
+
+
+See `docs/PROVIDER_AND_STORAGE_EVALUATION.md` for the current provider, runner, Drive and Buffer evidence, including official reference links.
