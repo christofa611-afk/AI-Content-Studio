@@ -12,10 +12,40 @@ from server.core.wildlife_preflight import (
     prepare_wildlife_documentary_package,
     validate_wildlife_reels,
     write_wildlife_approval_queue,
+    probe_video_file,
 )
 
 
 class WildlifePreflightTests(unittest.TestCase):
+    def test_ffprobe_reads_actual_video_stream_metadata(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        payload = {
+            "format": {"duration": "12.5"},
+            "streams": [
+                {"codec_type": "audio"},
+                {"codec_type": "video", "width": 1920, "height": 1080},
+            ],
+        }
+        with patch("subprocess.run", return_value=SimpleNamespace(stdout=json.dumps(payload))) as run:
+            actual = probe_video_file("approved_media/test.mp4")
+        self.assertEqual(actual, {
+            "duration_seconds": 12.5, "width": 1920, "height": 1080
+        })
+        self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_ffprobe_rejects_media_without_video_stream(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        payload = {"format": {"duration": "12.5"}, "streams": [{"codec_type": "audio"}]}
+        with patch("subprocess.run", return_value=SimpleNamespace(stdout=json.dumps(payload))):
+            with self.assertRaisesRegex(ValueError, "no readable video stream"):
+                probe_video_file("approved_media/audio-only.mp4")
+
     def test_rejects_empty_footage(self):
         self.assertTrue(validate_footage_records([]))
 
