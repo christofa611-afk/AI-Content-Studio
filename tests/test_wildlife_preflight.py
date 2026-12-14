@@ -293,7 +293,11 @@ class WildlifePhotoPostTests(unittest.TestCase):
             manifest = os.path.join(root, "wildlife_reels_manifest.json")
             with open(manifest, "w", encoding="utf-8") as handle:
                 json.dump({"footage": full_footage, "reels": reels}, handle)
-            output = prepare_wildlife_reel_package(manifest, root)
+            from unittest.mock import patch
+            with patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 15.0, "width": 1920, "height": 1080
+            }):
+                output = prepare_wildlife_reel_package(manifest, root)
             with open(output, "r", encoding="utf-8") as handle: package = json.load(handle)
             self.assertEqual(len(package["reels"]), 3)
             self.assertEqual(package["reels"][0]["aspect_ratio"], "9:16")
@@ -395,7 +399,11 @@ class WildlifeDocumentaryTests(unittest.TestCase):
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write(script_text)
 
-            output = prepare_wildlife_documentary_package(manifest_path, script_path, root)
+            from unittest.mock import patch
+            with patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 80.0, "width": 1920, "height": 1080
+            }):
+                output = prepare_wildlife_documentary_package(manifest_path, script_path, root)
             with open(output, "r", encoding="utf-8") as handle:
                 package = json.load(handle)
             documentary = package["documentaries"][0]
@@ -405,6 +413,75 @@ class WildlifeDocumentaryTests(unittest.TestCase):
             self.assertEqual(len(documentary["footage"]), 6)
             self.assertEqual(documentary["rendering_status"], "NOT_RENDERED")
             self.assertEqual(documentary["publishing_status"], "APPROVAL_REQUIRED")
+
+    def test_documentary_rejects_actual_media_metadata_mismatch(self):
+        import json
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "approved_media"))
+            footage = []
+            for index in range(6):
+                relative = f"approved_media/clip-{index}.mp4"
+                with open(os.path.join(root, relative), "wb") as handle:
+                    handle.write(b"test fixture only")
+                footage.append({
+                    "asset_id": f"clip-{index}", "provider": "Rights holder",
+                    "source_id": f"source-{index}", "source_url": f"https://example.org/clip/{index}",
+                    "species_scientific_name": "Panthera leo", "habitat": "African savanna",
+                    "observed_behavior": "Lion walking", "rights_license": "Commercial-use licence",
+                    "rights_holder": "Rights holder", "attribution": "Rights holder",
+                    "duration_seconds": 80, "width": 1920, "height": 1080,
+                    "local_path": relative,
+                })
+            script = [
+                "Unsaturated Angle: A",
+                "| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |",
+                "| --- | --- | --- |",
+            ]
+            for index in range(96):
+                seconds = index * 5
+                beat = 1 if seconds < 15 else 2 if seconds < 90 else 3 if seconds < 150 else 4 if seconds < 470 else 5
+                script.append(
+                    f"| {seconds // 60:02}:{seconds % 60:02} | BEAT {beat} [VISUAL CUE] lion "
+                    f"[ON-SCREEN TEXT] [VERIFIED FACT] | Lions move through the documented habitat. |"
+                )
+            script.extend([
+                *[f"**{label}**" for label in (
+                    "BEAT 1: The Cold-Open Clash & Biological Paradox",
+                    "BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive",
+                    "BEAT 3: The Escalation / Predator Counter-Move",
+                    "BEAT 4: The Verifiable Climax & Resolution",
+                    "BEAT 5: The Ecosystem Loop & Follow Hook",
+                )],
+                "Facebook Title/Hook Options",
+                "- A verified predator encounter",
+                "- The biology behind survival",
+                "- What the evidence reveals",
+            ])
+            manifest_path = os.path.join(root, "wildlife_manifest.json")
+            script_path = os.path.join(root, "podcast_script.txt")
+            with open(manifest_path, "w", encoding="utf-8") as handle:
+                json.dump({
+                    "human_reviewed": True, "rights_reviewed": True,
+                    "target_duration_seconds": 480, "aspect_ratio": "16:9",
+                    "footage_asset_ids": [item["asset_id"] for item in footage],
+                    "footage": footage,
+                    "claims": [{
+                        "claim_id": "claim-1", "claim_text": "Lions are social animals.",
+                        "source_title": "Field study", "evidence_url": "https://example.org/study",
+                        "supports_claim": True,
+                    }],
+                }, handle)
+            with open(script_path, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(script))
+            with patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 79.0, "width": 1920, "height": 1080
+            }):
+                with self.assertRaisesRegex(ValueError, "actual video duration differs"):
+                    prepare_wildlife_documentary_package(manifest_path, script_path, root)
 
     def test_documentary_rejects_insufficient_unique_footage(self):
         import json
@@ -434,8 +511,12 @@ class WildlifeDocumentaryTests(unittest.TestCase):
                            "supports_claim": True}]}, handle)
             with open(script_path, "w", encoding="utf-8") as handle:
                 handle.write("incomplete")
-            with self.assertRaisesRegex(ValueError, "480 seconds of distinct approved source footage"):
-                prepare_wildlife_documentary_package(manifest_path, script_path, root)
+            from unittest.mock import patch
+            with patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 15.0, "width": 1920, "height": 1080
+            }):
+                with self.assertRaisesRegex(ValueError, "480 seconds of distinct approved source footage"):
+                    prepare_wildlife_documentary_package(manifest_path, script_path, root)
 
 
     def test_documentary_is_added_to_the_shared_approval_queue(self):
