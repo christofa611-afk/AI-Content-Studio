@@ -55,6 +55,27 @@ class WildlifePreflightTests(unittest.TestCase):
         self.assertTrue(any("Timestamp table" in item for item in errors))
         self.assertTrue(any("Unsaturated Angle" in item for item in errors))
 
+    def test_accepts_five_beat_script_with_three_hooks(self):
+        script = """
+Unsaturated Angle: A
+| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
+**BEAT 1: The Cold-Open Clash & Biological Paradox**
+[VISUAL CUE] [ON-SCREEN TEXT] 0:00
+**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
+[VISUAL CUE] [ON-SCREEN TEXT] 0:15
+**BEAT 3: The Escalation / Predator Counter-Move**
+[VISUAL CUE] [ON-SCREEN TEXT] 1:30
+**BEAT 4: The Verifiable Climax & Resolution**
+[VISUAL CUE] [ON-SCREEN TEXT] 2:30
+**BEAT 5: The Ecosystem Loop & Follow Hook**
+[VISUAL CUE] [ON-SCREEN TEXT] 3:15
+Facebook Title/Hook Options
+- Hook one
+- Hook two
+- Hook three
+"""
+        self.assertEqual(validate_script_text(script), [])
+
     def test_script_requires_exact_five_beat_structure(self):
         self.assertTrue(validate_script_structure({"beats": []}))
 
