@@ -92,6 +92,43 @@ class WildlifePreflightTests(unittest.TestCase):
             self.assertIn("-t", run.call_args_list[-1].args[0])
             self.assertEqual(run.call_args_list[-1].args[0][run.call_args_list[-1].args[0].index("-t") + 1], "480")
 
+    def test_documentary_assembler_rejects_overlapping_source_ranges(self):
+        import hashlib
+        import json
+        import os
+        import tempfile
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as root:
+            source = os.path.join(root, "approved.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"mocked approved media")
+            digest = hashlib.sha256(b"mocked approved media").hexdigest()
+            package_path = os.path.join(root, "documentary_package.json")
+            package = {"documentaries": [{
+                "documentary_id": "overlap-doc", "target_duration_seconds": 480,
+                "aspect_ratio": "16:9", "human_reviewed": True, "rights_reviewed": True,
+                "footage": [{
+                    "asset_id": "clip", "local_path": "approved.mp4",
+                    "sha256": digest, "duration_seconds": 480,
+                    "width": 1920, "height": 1080,
+                }],
+                "timeline": [
+                    {"start_seconds": 0, "duration_seconds": 240, "asset_id": "clip", "source_in_seconds": 0},
+                    {"start_seconds": 240, "duration_seconds": 240, "asset_id": "clip", "source_in_seconds": 120},
+                ],
+            }]}
+            with open(package_path, "w", encoding="utf-8") as handle:
+                json.dump(package, handle)
+            with patch("server.core.wildlife_preflight.validate_video_file", return_value={
+                "duration_seconds": 480.0, "width": 1920, "height": 1080, "has_audio": False
+            }), patch("server.core.wildlife_preflight.probe_video_file", return_value={
+                "duration_seconds": 480.0, "width": 1920, "height": 1080, "has_audio": False
+            }), patch("server.core.wildlife_preflight.subprocess.run") as run:
+                with self.assertRaisesRegex(ValueError, "repeats overlapping source footage"):
+                    assemble_wildlife_documentary_video(package_path, root, os.path.join(root, "out.mp4"))
+            self.assertEqual(run.call_count, 1)
+
     def test_documentary_assembler_rejects_less_than_eight_minutes_of_actual_footage(self):
         import hashlib
         import json
