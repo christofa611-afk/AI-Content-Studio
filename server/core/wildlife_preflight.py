@@ -149,10 +149,11 @@ def validate_script_text(script_text: str) -> List[str]:
     errors: List[str] = []
     positions = []
     for label in REQUIRED_BEATS:
+        count = script_text.count(label)
         position = script_text.find(label)
-        if position < 0:
-            errors.append(f"Script is missing required heading: '{label}'.")
-        else:
+        if count != 1:
+            errors.append(f"Script must contain the required heading exactly once: '{label}'.")
+        if position >= 0:
             positions.append((position, label))
     if len(positions) == 5 and [p[0] for p in positions] != sorted(p[0] for p in positions):
         errors.append("The five required beats are not in the prescribed order.")
@@ -178,6 +179,10 @@ def validate_script_text(script_text: str) -> List[str]:
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
         if len(cells) == 3 and cells[0].lower() == "timestamp":
             header_found = True
+            if "visual cue" not in cells[1].lower() or "on-screen text" not in cells[1].lower():
+                errors.append("The second table column must be Visual Cue & [On-Screen Text].")
+            if cells[2].lower() != "spoken narration":
+                errors.append("The third table column must be Spoken Narration.")
             continue
         if re.fullmatch(r"\|?\s*:?-{3,}:?\s*\|\s*:?-{3,}:?\s*\|\s*:?-{3,}:?\s*\|?", stripped):
             continue
@@ -189,6 +194,11 @@ def validate_script_text(script_text: str) -> List[str]:
 
     row_times = []
     beat_rows = set()
+    beat_sequence = []
+    beat_time_windows = {
+        1: (0, 15), 2: (15, 90), 3: (90, 150),
+        4: (150, 470), 5: (470, 481),
+    }
     for row_number, (row, cells) in enumerate(table_rows, start=1):
         if len(cells) != 3:
             errors.append(f"Table row {row_number} must contain exactly three columns: timestamp, visual/callout, narration.")
@@ -219,9 +229,20 @@ def validate_script_text(script_text: str) -> List[str]:
                 errors.append(f"Table row {row_number} on-screen hook must contain 2–4 words.")
         if not narration_cell.strip():
             errors.append(f"Table row {row_number} has no spoken narration.")
-        for beat_number in range(1, 6):
-            if re.search(rf"\bBEAT\s*{beat_number}\b", visual_cell, re.IGNORECASE):
-                beat_rows.add(beat_number)
+        row_beats = [
+            beat_number for beat_number in range(1, 6)
+            if re.search(rf"\bBEAT\s*{beat_number}\b", visual_cell, re.IGNORECASE)
+        ]
+        if len(row_beats) > 1:
+            errors.append(f"Table row {row_number} must identify only one story beat.")
+        for beat_number in row_beats:
+            beat_rows.add(beat_number)
+            beat_sequence.append(beat_number)
+            start, end = beat_time_windows[beat_number]
+            if not start <= start_seconds < end:
+                errors.append(
+                    f"BEAT {beat_number} row {row_number} is outside its required timeline window."
+                )
 
     if row_times:
         if row_times[0] != 0:
@@ -236,6 +257,8 @@ def validate_script_text(script_text: str) -> List[str]:
     for beat_number in range(1, 6):
         if beat_number not in beat_rows:
             errors.append(f"Timed visual rows must explicitly identify BEAT {beat_number}; headings alone are not enough.")
+    if beat_sequence != sorted(beat_sequence):
+        errors.append("Timed visual rows must keep the five story beats in order without moving backwards.")
     return errors
 
 def validate_production_package(package: Dict[str, Any]) -> List[str]:
