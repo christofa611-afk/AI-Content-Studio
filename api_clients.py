@@ -330,13 +330,13 @@ class GoogleClient:
         story_arc = config.get("STORY_ARC", "None")
 
         if config.get("WILDLIFE_PRODUCTION_MODE", False):
-            format_name = config.get("WILDLIFE_VIDEO_LENGTH", "3-3.5-minute")
+            format_name = config.get("WILDLIFE_VIDEO_LENGTH", "8-minute documentary")
             length_targets = {
                 "15-second Reel": "30–40 spoken words maximum; compress all five beats into the 15-second runtime.",
                 "3-3.5-minute": "450–520 spoken words, paced for a crisp 3–3.5-minute documentary.",
                 "8-minute documentary": "approximately 1,000–1,200 spoken words for an 8-minute documentary.",
             }
-            length_rule = length_targets.get(format_name, length_targets["3-3.5-minute"])
+            length_rule = length_targets.get(format_name, length_targets["8-minute documentary"])
             wildlife_prompt = f"""
 You are the factual wildlife documentary writer for Nature Frontiers SA.
 Create a single-narrator African wildlife documentary script using ONLY the supplied research.
