@@ -361,7 +361,7 @@ For the 8-minute format, preserve the same five-beat order, keep Beat 1 within t
 For a 15-second Reel, compress all five beats into the available runtime; do not apply the long-form timestamps or word counts.
 Use a three-column Markdown table with exactly these columns:
 | Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
-For narrated video, add a specific [VISUAL CUE] after every 1–2 spoken sentences and plan a shot change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each formatted as [ON-SCREEN TEXT] [2–4 WORD HOOK], and only use sourced numbers/labels.
+For narrated video, add a specific [VISUAL CUE] after every 1–2 spoken sentences and plan a shot change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each formatted as [ON-SCREEN TEXT] [2–4 WORD HOOK], and only use sourced numbers/labels. For the 8-minute documentary only, append the production placeholders [ASSET: UNASSIGNED] [SOURCE IN: UNASSIGNED] inside every visual-cue cell. Never invent asset IDs or source in-points. A human editor must replace both placeholders with the exact reviewed manifest asset ID and source time before documentary preflight. Do not alter the five-beat story or apply these markers to the 15-second Reel format.
 Clearly state **Unsaturated Angle: A**, **B**, or **C** and explain why it is underused but supported by the research.
 After the table, include **Facebook Title/Hook Options** with exactly three high-curiosity title/thumbnail options.
 The final question from Beat 1 must be answered by the verified evidence in Beat 4, not by a fabricated cliffhanger.
