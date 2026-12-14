@@ -42,6 +42,21 @@ Create \`wildlife_manifest.json\` inside the topic's project workspace folder, b
 
 The values above are an illustration of the required fields, not a real source or a claim that a particular clip or licence has been checked. Replace every example with actual reviewed records.
 
+## Script-to-footage mapping for the eight-minute documentary
+
+The three-column script format and five-beat story remain unchanged. Each documentary visual-cue cell must additionally include both production markers:
+
+- `[ASSET: unique-clip-id]` — the exact footage record to show for that visual cue.
+- `[SOURCE IN: mm:ss]` — the source clip in-point for that timeline segment.
+
+The segment duration is determined by the next script-row timestamp; the final row ends at 08:00. Every timed visual row must map to a selected manifest asset. Every selected asset must be used, and every source in-point plus its segment duration must fit inside the actual probed source clip. This prevents the renderer from simply concatenating unrelated or unused manifest footage.
+
+Example visual-cell annotation (illustrative only):
+
+`BEAT 2 [VISUAL CUE] lion shoulder and mane [ASSET: lion-closeup-01] [SOURCE IN: 00:12] [ON-SCREEN TEXT] [MANE STRUCTURE]`
+
+The renderer extracts only those mapped source ranges, in script order, pads to 1920×1080 without cropping the subject, and verifies the resulting video track is 480 seconds. The assembled track is silent; narration is added in the final render stage. A successful test uses mocked media metadata and is not proof of genuine wildlife footage or rights clearance.
+
 ## What the gate checks
 
 - All required source, species, habitat, behaviour, licence, rights-holder, attribution, duration, dimensions, and local-file fields are present.
@@ -50,7 +65,7 @@ The values above are an illustration of the required fields, not a real source o
 - Every claim has an evidence URL and an explicit human-reviewed \`supports_claim: true\` attestation.
 - Each local media file exists within the project workspace.
 - FFprobe can read the video stream, and actual duration and dimensions match the manifest.
-- FFmpeg normalizes only these listed clips to the selected 16:9 or 9:16 output size.
+- FFmpeg extracts only the script-mapped source ranges. Weekly documentaries are padded to 1920×1080 (16:9) without cropping; Reels use their separate 9:16 path.
 
 ## Human review remains mandatory
 
