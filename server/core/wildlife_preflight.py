@@ -577,11 +577,25 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
             draw.text((64, fact_y), line, font=fact_font, fill=muted)
             fact_y += fact_line_height
 
+        matching_claim = next(
+            claim for claim in post["claims"] if claim["claim_text"] == post["graphic_fact"]
+        )
+        source_font, source_lines, source_line_height = fit_lines(
+            draw, f"BIOLOGY SOURCE: {matching_claim['source_title']}",
+            width - 128, 48, 18, 14, 4, False
+        )
+        source_y = max(fact_y + 12, height - 150)
+        if source_y + len(source_lines) * source_line_height > height - 90:
+            raise ValueError(f"{post['post_id']}: evidence source title does not fit on the graphic.")
+        for line in source_lines:
+            draw.text((64, source_y), line, font=source_font, fill=accent)
+            source_y += source_line_height
+
         attribution = post["photo_source"]["attribution"]
         credit_font, credit_lines, credit_line_height = fit_lines(
             draw, f"PHOTO: {attribution}", width - 128, 70, 20, 15, 5, False
         )
-        credit_y = max(fact_y + 18, height - 90)
+        credit_y = max(source_y + 8, height - 78)
         if credit_y + len(credit_lines) * credit_line_height > height - 24:
             raise ValueError(f"{post['post_id']}: photo attribution does not fit; shorten it without removing the rights holder.")
         for line in credit_lines:
@@ -600,6 +614,8 @@ def render_educational_photo_graphics(package_path: str, project_root: str) -> s
             "format": "PNG",
             "source_photo_sha256": post["photo_sha256"],
             "caption": post["facebook_caption"],
+            "fact_source_title": matching_claim["source_title"],
+            "fact_evidence_url": matching_claim["evidence_url"],
             "publishing_status": "APPROVAL_REQUIRED",
         })
 
