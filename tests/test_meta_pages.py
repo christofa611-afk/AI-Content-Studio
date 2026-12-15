@@ -94,8 +94,11 @@ def test_invalid_affiliate_key_is_rejected_before_publish(monkeypatch):
         recommendation="Explore wildlife.",
     )
 
-    with pytest.raises(ValueError, match="Unknown affiliate"):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as exc:
         facebook.publish_reel(request)
+    assert exc.value.status_code == 400
 
 
 def test_comment_failure_reports_partial_success_without_retry_signal(monkeypatch):
