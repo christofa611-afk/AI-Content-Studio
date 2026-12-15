@@ -32,7 +32,7 @@ Google has not granted ChatGPT permission to create or deploy Apps Script projec
    - Who has access: **Anyone**.
    - Deploy and approve the Google Drive and external-request permissions.
    - Anyone can reach the URL, but every operation requires the private secret. Never publish the URL and secret together.
-9. Keep the deployment URL and secret private. The repository now includes a manual, health-only GitHub Actions workflow. Add the deployment URL as repository secret `GOOGLE_DRIVE_BRIDGE_URL` and the same private secret as `GOOGLE_DRIVE_BRIDGE_TOKEN`. Do not paste either value into chat or source control. The health workflow does not upload, change, or delete files.
+9. Keep the deployment URL and secret private. The existing Release checks workflow now includes a health-only job that runs only when manually dispatched from this project branch. Add the deployment URL as repository secret `GOOGLE_DRIVE_BRIDGE_URL` and the same private secret as `GOOGLE_DRIVE_BRIDGE_TOKEN`. Do not paste either value into chat or source control. The health workflow does not upload, change, or delete files.
 
 Do not paste the secret into this repository or into ChatGPT. The deployment URL is not itself a credential, but should still be treated as private operational configuration.
 
