@@ -10,7 +10,7 @@ from server.routers import (
     generation, publish, tools, brand, studio,
     campaigns, clipper, director, videofx,
     explainer, social, style, timeline, intelligence,
-    localization, series
+    localization, series, facebook
 )
 from server.core.scheduler import start_scheduler
 from server.core.queue import stop_job
@@ -121,7 +121,7 @@ app.include_router(tools.router, prefix="/api/tools", tags=["Tools"])
 app.include_router(publish.router, prefix="/api/publish", tags=["Publish"])
 app.include_router(studio.router, prefix="/api/studio", tags=["Studio"])
 app.include_router(campaigns.router, prefix="/api/campaigns", tags=["Campaigns"])
-app.include_router(social.router, prefix="/api/social", tags=["Social"])
+app.include_router(social.router, prefix="/api/social", tags=["Social"])\napp.include_router(facebook.router, prefix="/api/facebook", tags=["Facebook"])
 # Mount both /api/styles and /api/style so singular & plural frontend calls succeed
 app.include_router(style.router, prefix="/api/styles", tags=["Style Engine"])
 app.include_router(style.router, prefix="/api/style", tags=["Style Engine"])
