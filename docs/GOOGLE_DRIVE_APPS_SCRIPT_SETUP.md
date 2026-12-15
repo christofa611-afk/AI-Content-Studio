@@ -40,7 +40,7 @@ Do not paste the secret into this repository or into ChatGPT. The deployment URL
 
 A successful Apps Script deployment is not sufficient. The integration must pass all of these checks:
 
-- Authenticated health request reports the expected archive folder and measurable Drive capacity.
+- Authenticated health request reports the expected archive folder and measurable Drive capacity. If it reports an invalid file/folder ID, correct `ARCHIVE_FOLDER_ID` in Apps Script Script Properties: use only the folder ID segment from the Drive folder URL (not the folder name or full URL), and ensure the Apps Script owner account can open that folder. Save the Script Properties; a new deployment is not required for a property-value correction.
 - Invalid/missing token is rejected.
 - A small test file uploads to the configured folder.
 - Uploading to any other folder is impossible through this bridge.
@@ -48,7 +48,7 @@ A successful Apps Script deployment is not sufficient. The integration must pass
 - Insufficient Drive space, API errors, quota exhaustion and expired sessions fail closed.
 - A retrieval check can read the archived file and compare its content hash.
 
-The user has deployed the Apps Script web app, but the live health check has not yet passed. No real upload, retrieval, deletion, Facebook publication or Buffer scheduling has been performed.
+The user has deployed the Apps Script web app. The first authenticated health check reached Apps Script and accepted the bridge secret, but failed because Drive rejected the configured archive folder ID. Correct `ARCHIVE_FOLDER_ID` and rerun the health check before any upload. No real upload, retrieval, deletion, Facebook publication or Buffer scheduling has been performed.
 
 ## Retention and storage policy
 
