@@ -58,7 +58,7 @@ jobs:
 
   drive-bridge-health:
     name: Verify Drive bridge without uploading files
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -68,8 +68,10 @@ jobs:
           BRIDGE_TOKEN: ${{ secrets.GOOGLE_DRIVE_BRIDGE_TOKEN }}
         run: |
           if [ -z "$BRIDGE_URL" ] || [ -z "$BRIDGE_TOKEN" ]; then
-            echo "::error::The two required repository secrets are not configured."
-            exit 1
+            echo "::notice::Drive bridge health check skipped: configure both repository secrets to enable it."
+            echo "### Drive bridge health check skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add GOOGLE_DRIVE_BRIDGE_URL and GOOGLE_DRIVE_BRIDGE_TOKEN as repository Actions secrets." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
       - name: Call authenticated health check
         env:
@@ -83,8 +85,11 @@ jobs:
           import urllib.parse
           import urllib.request
 
-          url = os.environ["BRIDGE_URL"]
-          token = os.environ["BRIDGE_TOKEN"]
+          url = os.environ.get("BRIDGE_URL", "")
+          token = os.environ.get("BRIDGE_TOKEN", "")
+          if not url or not token:
+              print("SKIP: both private repository secrets are required.")
+              sys.exit(0)
           parsed = urllib.parse.urlparse(url)
           if (
               parsed.scheme != "https"
