@@ -1,0 +1,161 @@
+"""Minimal, fail-closed Meta Pages publishing client for Nature Frontiers SA.
+
+No SDK, paid provider, or automatic billing is introduced. Credentials are supplied
+only through environment variables and are never returned by API responses.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import requests
+
+
+GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v27.0")
+GRAPH_ROOT = f"https://graph.facebook.com/{GRAPH_VERSION}"
+
+
+class MetaConfigurationError(RuntimeError):
+    pass
+
+
+class MetaAPIError(RuntimeError):
+    pass
+
+
+def _required_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise MetaConfigurationError(f"Missing required setting: {name}")
+    return value
+
+
+def _affiliate_links() -> dict[str, str]:
+    # Allowlisted campaign URLs; do not accept arbitrary destinations from clients.
+    return {
+        "sabi-sands": "https://safari.com/sabi-sand?a=GM26",
+        "kruger": "https://safari.com/kruger-national-park?a=GM26",
+        "serengeti": "https://safari.com/destinations/serengeti?a=GM26",
+        "singita-boulders": "https://safari.com/singita-boulders?a=GM26",
+        "londolozi": "https://safari.com/safaris/4-day-londolozi-varty-camp-fly-in-safari?a=GM26",
+        "wild-animals-book": "https://selar.com/s8555vcbzj",
+        "wild-secrets": "https://selar.com/m/kehinde-ajiboye3108854",
+        "animal-flashcards": "https://selar.com/416kj17z11",
+        "animal-coloring-book": "https://selar.com/wb0hxfnk26",
+    }
+
+
+def build_affiliate_comment(key: str, recommendation: str) -> str:
+    links = _affiliate_links()
+    if key not in links:
+        raise ValueError("Unknown affiliate recommendation key.")
+    if not recommendation.strip() or len(recommendation) > 240:
+        raise ValueError("Recommendation must be 1–240 characters.")
+    return (
+        f"🦁 {recommendation.strip()}\n\n"
+        f"Affiliate link: {links[key]}\n"
+        "Disclosure: This is an affiliate link. Nature Frontiers SA may earn a "
+        "commission if you make a purchase, at no additional cost to you."
+    )
+
+
+class MetaPagesClient:
+    def __init__(self, session: requests.Session | None = None):
+        self.page_id = _required_env("META_PAGE_ID")
+        self.access_token = _required_env("META_PAGE_ACCESS_TOKEN")
+        self.session = session or requests.Session()
+
+    def _check(self, response: requests.Response) -> dict[str, Any]:
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise MetaAPIError("Meta returned a non-JSON response.") from exc
+        if response.status_code >= 400 or "error" in data:
+            error = data.get("error", {})
+            # Do not include tokens, request headers, or full URLs in errors.
+            raise MetaAPIError(
+                f"Meta API request failed ({response.status_code}): "
+                f"{str(error.get('message', 'unknown error'))[:300]}"
+            )
+        return data
+
+    def publish_reel(self, video_path: str, caption: str, ai_generated: bool = True) -> dict[str, Any]:
+        path = Path(video_path).expanduser().resolve(strict=True)
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError("Video file is missing or empty.")
+        if not caption.strip() or "AI-generated" not in caption.lower():
+            raise ValueError("Caption must contain an explicit AI-generated disclosure.")
+
+        start = self.session.post(
+            f"{GRAPH_ROOT}/{self.page_id}/video_reels",
+            data={"upload_phase": "start", "access_token": self.access_token},
+            timeout=30,
+        )
+        started = self._check(start)
+        video_id = str(started.get("video_id", ""))
+        upload_url = started.get("upload_url")
+        if not video_id or not upload_url:
+            raise MetaAPIError("Meta did not return a Reel upload session.")
+        parsed = urlparse(upload_url)
+        if parsed.scheme != "https" or parsed.hostname not in {"rupload.facebook.com", "graph.facebook.com"}:
+            raise MetaAPIError("Meta returned an unexpected upload host.")
+
+        with path.open("rb") as stream:
+            uploaded = self.session.post(
+                upload_url,
+                data=stream,
+                headers={
+                    "Authorization": f"OAuth {self.access_token}",
+                    "offset": "0",
+                    "file_size": str(path.stat().st_size),
+                    "Content-Type": "application/octet-stream",
+                },
+                timeout=(30, 600),
+            )
+        self._check(uploaded)
+
+        finished = self.session.post(
+            f"{GRAPH_ROOT}/{self.page_id}/video_reels",
+            data={
+                "upload_phase": "finish",
+                "video_id": video_id,
+                "video_state": "PUBLISHED",
+                "description": caption,
+                "is_ai_generated": "true" if ai_generated else "false",
+                "access_token": self.access_token,
+            },
+            timeout=60,
+        )
+        result = self._check(finished)
+        return {"video_id": video_id, "post_id": result.get("post_id"), "success": result.get("success") is True}
+
+    def publish_image(self, image_path: str, caption: str) -> dict[str, Any]:
+        path = Path(image_path).expanduser().resolve(strict=True)
+        if not path.is_file() or path.stat().st_size == 0:
+            raise ValueError("Image file is missing or empty.")
+        if not caption.strip() or "AI-generated" not in caption.lower():
+            raise ValueError("Caption must contain an explicit AI-generated disclosure.")
+        with path.open("rb") as stream:
+            response = self.session.post(
+                f"{GRAPH_ROOT}/{self.page_id}/photos",
+                data={"caption": caption, "access_token": self.access_token},
+                files={"source": (path.name, stream)},
+                timeout=(30, 600),
+            )
+        return self._check(response)
+
+    def create_affiliate_comment(self, post_id: str, comment: str) -> str:
+        if not post_id.isdigit():
+            raise ValueError("A valid numeric Facebook post ID is required.")
+        response = self.session.post(
+            f"{GRAPH_ROOT}/{post_id}/comments",
+            data={"message": comment, "access_token": self.access_token},
+            timeout=30,
+        )
+        data = self._check(response)
+        comment_id = data.get("id")
+        if not comment_id:
+            raise MetaAPIError("Meta did not return a comment ID.")
+        return str(comment_id)
