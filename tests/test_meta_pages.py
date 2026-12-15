@@ -259,3 +259,78 @@ def test_publish_image_rejects_files_over_meta_size_limit(monkeypatch, tmp_path)
         client.publish_image(str(image), "AI-generated wildlife illustration.")
 
     session.post.assert_not_called()
+
+
+
+def test_publish_reel_uses_documented_phases_and_ai_flag(monkeypatch, tmp_path):
+    from unittest.mock import Mock, call
+
+    from server.core.meta_pages import MetaPagesClient
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    video = media_dir / "wildlife.mp4"
+    video.write_bytes(b"video-bytes")
+
+    started = Mock()
+    started.status_code = 200
+    started.json.return_value = {
+        "video_id": "321",
+        "upload_url": "https://rupload.facebook.com/video-upload/321",
+    }
+    uploaded = Mock()
+    uploaded.status_code = 200
+    uploaded.json.return_value = {"success": True}
+    finished = Mock()
+    finished.status_code = 200
+    finished.json.return_value = {"success": True, "post_id": "123_456"}
+
+    session = Mock()
+    session.post.side_effect = [started, uploaded, finished]
+    client = MetaPagesClient(session=session)
+
+    result = client.publish_reel(
+        str(video),
+        "AI-generated wildlife documentary footage.",
+        ai_generated=True,
+    )
+
+    assert result == {"video_id": "321", "post_id": "123_456", "success": True}
+    calls = session.post.call_args_list
+    assert calls[0].kwargs["data"]["upload_phase"] == "START"
+    assert calls[2].kwargs["data"]["upload_phase"] == "FINISH"
+    assert calls[2].kwargs["data"]["is_ai_generated"] == "true"
+    assert calls[1].kwargs["headers"]["Authorization"] == "OAuth test-token"
+    assert all(item.kwargs["allow_redirects"] is False for item in calls)
+
+
+def test_publish_reel_rejects_untrusted_upload_url(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient, MetaAPIError
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    video = media_dir / "wildlife.mp4"
+    video.write_bytes(b"video-bytes")
+
+    started = Mock()
+    started.status_code = 200
+    started.json.return_value = {
+        "video_id": "321",
+        "upload_url": "https://evil.example/upload/321",
+    }
+    session = Mock()
+    session.post.return_value = started
+    client = MetaPagesClient(session=session)
+
+    with pytest.raises(MetaAPIError, match="unexpected upload URL"):
+        client.publish_reel(str(video), "AI-generated wildlife documentary.")
+
+    session.post.assert_called_once()
