@@ -179,6 +179,10 @@ class MetaPagesClient:
         path = _media_file(image_path)
         if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
+        if path.suffix.lower() not in {".jpg", ".jpeg", ".bmp", ".png", ".gif", ".tif", ".tiff"}:
+            raise ValueError("Image must be JPEG, BMP, PNG, GIF, or TIFF.")
+        if path.stat().st_size > 10 * 1024 * 1024:
+            raise ValueError("Image exceeds Meta's 10 MB Page photo limit.")
         with path.open("rb") as stream:
             response = self._post(
                 f"{GRAPH_ROOT}/{self.page_id}/photos",
