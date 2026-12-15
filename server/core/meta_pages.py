@@ -85,7 +85,7 @@ class MetaPagesClient:
         path = Path(video_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError("Video file is missing or empty.")
-        if not caption.strip() or "AI-generated" not in caption.lower():
+        if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
 
         start = self.session.post(
