@@ -177,7 +177,7 @@ class MetaPagesClient:
     def create_affiliate_comment(self, post_id: str, comment: str) -> str:
         if not post_id.isdigit():
             raise ValueError("A valid numeric Facebook post ID is required.")
-        response = self.session.post(
+        response = self._post(
             f"{GRAPH_ROOT}/{post_id}/comments",
             data={"message": comment, "access_token": self.access_token},
             timeout=30,
