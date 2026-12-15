@@ -125,3 +125,44 @@ def test_comment_failure_reports_partial_success_without_retry_signal(monkeypatc
     assert result["post_id"] == "123_456"
     assert result["affiliate_comment_created"] is False
     assert result["comment_pinned"] is False
+
+
+
+def test_meta_network_error_does_not_leak_request_details(monkeypatch):
+    from unittest.mock import Mock
+    import requests
+
+    from server.core.meta_pages import MetaPagesClient, MetaAPIError
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "secret-token")
+    session = Mock()
+    session.post.side_effect = requests.ConnectionError(
+        "https://graph.facebook.com/?access_token=secret-token"
+    )
+    client = MetaPagesClient(session=session)
+
+    with pytest.raises(MetaAPIError) as exc:
+        client._post("https://graph.facebook.com/test")
+
+    assert "secret-token" not in str(exc.value)
+    assert "graph.facebook.com" not in str(exc.value)
+
+
+def test_meta_error_response_redacts_access_token(monkeypatch):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient, MetaAPIError
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "secret-token")
+    client = MetaPagesClient(session=Mock())
+    response = Mock()
+    response.status_code = 400
+    response.json.return_value = {"error": {"message": "invalid secret-token"}}
+
+    with pytest.raises(MetaAPIError) as exc:
+        client._check(response)
+
+    assert "secret-token" not in str(exc.value)
+    assert "[redacted]" in str(exc.value)
