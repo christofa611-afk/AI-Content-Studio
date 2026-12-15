@@ -87,10 +87,13 @@ def build_affiliate_comment(key: str, recommendation: str) -> str:
 class MetaPagesClient:
     def __init__(self, session: requests.Session | None = None):
         self.page_id = _required_env("META_PAGE_ID")
+        if not self.page_id.isdigit():
+            raise MetaConfigurationError("META_PAGE_ID must be numeric.")
         self.access_token = _required_env("META_PAGE_ACCESS_TOKEN")
         self.session = session or requests.Session()
 
     def _post(self, *args: Any, **kwargs: Any) -> requests.Response:
+        kwargs.setdefault("allow_redirects", False)
         try:
             return self.session.post(*args, **kwargs)
         except requests.RequestException as exc:
@@ -129,9 +132,19 @@ class MetaPagesClient:
         upload_url = started.get("upload_url")
         if not video_id or not upload_url:
             raise MetaAPIError("Meta did not return a Reel upload session.")
-        parsed = urlparse(upload_url)
-        if parsed.scheme != "https" or parsed.hostname not in {"rupload.facebook.com", "graph.facebook.com"}:
-            raise MetaAPIError("Meta returned an unexpected upload host.")
+        try:
+            parsed = urlparse(upload_url)
+            valid_upload_url = (
+                parsed.scheme == "https"
+                and parsed.hostname in {"rupload.facebook.com", "graph.facebook.com"}
+                and parsed.username is None
+                and parsed.password is None
+                and parsed.port in (None, 443)
+            )
+        except (TypeError, ValueError):
+            valid_upload_url = False
+        if not valid_upload_url:
+            raise MetaAPIError("Meta returned an unexpected upload URL.")
 
         with path.open("rb") as stream:
             uploaded = self._post(
