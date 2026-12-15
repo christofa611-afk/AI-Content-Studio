@@ -24,9 +24,24 @@ Public GitHub Actions standard runners are free and unlimited for public reposit
 
 ## 3. Google Drive automation
 
-**Status: BLOCKED FOR FINAL VIDEO MASTERS.**
+**Status: BRIDGE SOURCE ADDED; USER-SIDE APPS SCRIPT SETUP AND LIVE VERIFICATION STILL REQUIRED.**
 
-The Google Drive ChatGPT connector is disabled by administrator policy in this environment. Make offers a Google Drive connector, and its newer documentation indicates built-in Google sign-in may work without a custom OAuth client; the indexed documentation is inconsistent, so the user's actual account flow still needs checking. More importantly, Make Free caps file size at 5 MB, scenario execution at 5 minutes, and data transfer at 512 MB/month. This is not a suitable route for high-quality eight-minute MP4 masters. No Drive connection, upload, or archive verification exists.
+The user explicitly approved Google's automatically managed Apps Script default Cloud project for this Drive-only bridge, with no standard Cloud project, billing account, paid API, or paid hosting. No project is created manually by the assistant.
+
+Added to the current PR branch:
+- `integrations/google_drive_apps_script/Code.gs` and `appsscript.json`: authenticated web-app bridge, one configured archive-folder ID, Google Drive resumable upload session creation, storage-capacity check with a 250 MiB reserve, one active upload reservation, and final file-ID/parent/size/SHA-256 verification.
+- `server/core/google_drive_archive.py`: cloud-runner client that transfers the media bytes directly to the Drive resumable-upload URL in chunks and requires a verified archive receipt.
+- `docs/GOOGLE_DRIVE_APPS_SCRIPT_SETUP.md`: one-time setup and verification instructions.
+
+The script source is not deployed. No archive folder ID, bridge secret, deployment URL, or Google authorization is available to this repository yet. No real upload, retrieval, or live verification has occurred. The user must create the Apps Script default project in their Google account, choose one dedicated folder, configure private Script Properties, and deploy the web app. Do not put the secret in chat or source control.
+
+The script checks account storage capacity and refuses new uploads if it cannot verify capacity or if the file plus a 250 MiB reserve will not fit. This is a safeguard, not a guarantee that Drive can never fill: Gmail and Photos may use shared storage and Google can change free quotas. Apps Script quotas are finite and may change; errors must stop the workflow.
+
+## 3A. Thirty-day temporary-render retention
+
+**Status: POLICY GATE IMPLEMENTED; AUTOMATIC CLOUD-EDITOR DELETION NOT CONNECTED.**
+
+Added `server/core/media_retention.py` and tests for the agreed rule: the 30-day clock starts from confirmed Facebook publication; human approval, a Facebook post receipt, and verified Drive archival are mandatory; only a temporary editor render may become eligible; permanent Drive masters are excluded. The module only returns an eligibility decision and never deletes files. The cloud editor provider and its delete API are not yet identified, so no external deletion is implemented or performed.
 
 ## 4. Buffer / Facebook
 
@@ -51,7 +66,7 @@ No genuine AI-generated wildlife video/image asset, narrated render, final docum
 
 ## 6. Safety and non-actions
 
-No credentials were written to the repository. No Google Cloud project was created. No local software was installed. No Buffer posts were created or published. No files were deleted. No deployment or merge was performed. YouTube is disabled in the publishing router.
+No credentials or secrets were written to the repository. No standard Cloud project or billing account was created or activated. The Apps Script source was added to the PR but no Apps Script project was created or deployed. No local software was installed. No Buffer posts were created or published. No files were deleted. No deployment or merge was performed. YouTube is disabled in the publishing router.
 
 
 See `docs/PROVIDER_AND_STORAGE_EVALUATION.md` for the current provider, runner, Drive and Buffer evidence, including official reference links.

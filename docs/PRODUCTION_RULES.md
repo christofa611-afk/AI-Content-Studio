@@ -91,7 +91,8 @@ A generated scene does not require a stock-footage licence, but any external ref
 
 The user's standing preference is strictly zero subscription/hosting spend, with:
 - No paid hosting.
-- No Google Cloud.
+- No separately created or standard Google Cloud project.
+- Narrow user-approved exception: Google's automatically managed Apps Script default project may be used only for the restricted Google Drive archive bridge. Do not create or switch to a standard project, activate billing, or use a paid API.
 - No local downloads or local software/model installations.
 - No unapproved deployment, dependencies, or architecture changes.
 - A free cloud editor may temporarily process media only if its current free allowance, export rights, automation capability, and retention behaviour are verified.

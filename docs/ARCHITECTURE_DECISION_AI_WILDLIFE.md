@@ -10,7 +10,7 @@ The previous local-first/self-hosted media architecture is **not the production 
 
 Do not use the local-only Kokoro TTS MCP servers, local FFmpeg MCP servers, local model downloads, local Ollama, local Python/Node installation, or a locally hosted AI Content Studio runtime as the production execution path while the user's constraints remain unchanged.
 
-The controlling target is a managed/browser-based or otherwise hosted execution path that can perform AI wildlife video generation, narration, rendering, Google Drive archival, Buffer scheduling to Facebook, publication verification, and safe temporary-file cleanup without local installation, Google Cloud, paid hosting, or subscription spend.
+The controlling target is a managed/browser-based or otherwise hosted execution path that can perform AI wildlife video generation, narration, rendering, Google Drive archival, Buffer scheduling to Facebook, publication verification, and safe temporary-file cleanup without local installation, a separately created/standard Google Cloud project, paid hosting, or subscription spend. The user has since explicitly approved Google's automatically managed Apps Script default project as a narrow exception for the Google Drive archive bridge only.
 
 ## Why the previous architecture is incompatible
 
@@ -21,7 +21,7 @@ The controlling target is a managed/browser-based or otherwise hosted execution 
 | Zero-budget AI video generation | AI Content Studio's free local visual route is graphics/motion; photorealistic video generation depends on external services or unverified quotas | No claim of unlimited free photorealistic generation |
 | Browser/cloud processing | A free editor may be acceptable, but its automation, free quota, export rights, and retention must be verified | Candidate only after verification |
 | Facebook + Buffer only | Upstream application contains unrelated YouTube and other-channel workflows | Keep those workflows disabled and out of this project's execution path |
-| Google Drive archive + cleanup | No verified end-to-end Drive archive and post-confirmed cleanup integration exists in the current repo | Block automatic cleanup until proven |
+| Google Drive archive + cleanup | Before this update, no verified Drive archive integration existed. A restricted Apps Script bridge source is now prepared; it is not deployed or live-verified. | Block automatic cleanup until proven |
 
 ## Resolved incompatibility
 
@@ -71,3 +71,8 @@ The earlier decision to reject local MCP execution remains in force. New researc
 - Buffer's free API supports Facebook, including Facebook Reel post metadata, and its upload service accepts large video files from a server. A guarded Buffer client and mock tests have been added, but no API key is connected and no live post has been created.
 
 Therefore the architecture is now: **Agnes free/default (candidate) → public GitHub Actions ephemeral processor (candidate) → Drive archive (blocked) → Buffer Facebook drafts/scheduling (client code present; live connection blocked)**. Do not enable the production workflow until the free AI quota and a full-size Drive archive path are verified. The user must not be charged or asked to create a Google Cloud project under the current brief.
+
+
+## Approved Apps Script exception — 15 December 2026
+
+The user explicitly approved Google's automatically managed Apps Script default Cloud project for the Google Drive archive bridge, subject to these conditions: no project created manually by the assistant, no standard Cloud project, no billing account, no paid API or hosting, and strict access to one designated archive folder. The bridge source is in `integrations/google_drive_apps_script/`; its Python resumable-upload client is in `server/core/google_drive_archive.py`. This approval does not authorize deployment, account access, upload, publication, or deletion. User-side creation and authorization of the default Apps Script project remain required. Google free quotas and Drive storage are finite; the bridge must stop on unknown capacity, insufficient space, or quota/API errors.
