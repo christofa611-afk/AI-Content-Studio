@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -158,6 +159,7 @@ class GoogleDriveArchiveClient:
         upload_url = self._validate_upload_url(init.get("uploadUrl", ""))
         offset = 0
         completed: dict[str, Any] | None = None
+        recovery_attempts = 0
 
         with path.open("rb") as stream:
             while offset < size and completed is None:
@@ -177,11 +179,16 @@ class GoogleDriveArchiveClient:
                         timeout=self.timeout,
                     )
                 except requests.RequestException:
+                    recovery_attempts += 1
+                    if recovery_attempts > 5:
+                        raise GoogleDriveArchiveError("Drive upload could not recover after repeated connection failures.")
+                    time.sleep(min(2 ** recovery_attempts, 8))
                     offset, completed = self._probe(upload_url, size)
                     continue
 
                 if response.status_code == 308:
                     offset = self._next_offset(response, offset, size)
+                    recovery_attempts = 0
                 elif response.status_code in (200, 201):
                     try:
                         completed = response.json()
@@ -189,6 +196,10 @@ class GoogleDriveArchiveClient:
                         raise GoogleDriveArchiveError("Drive completed the upload without valid metadata.") from exc
                     offset = size
                 elif response.status_code >= 500:
+                    recovery_attempts += 1
+                    if recovery_attempts > 5:
+                        raise GoogleDriveArchiveError("Drive upload could not recover after repeated server errors.")
+                    time.sleep(min(2 ** recovery_attempts, 8))
                     offset, completed = self._probe(upload_url, size)
                 else:
                     raise GoogleDriveArchiveError(
