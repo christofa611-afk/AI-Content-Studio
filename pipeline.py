@@ -13,6 +13,7 @@ import os
 import re
 import time
 import json
+import hashlib
 import logging
 import subprocess
 import wave
@@ -36,6 +37,17 @@ def get_whisper_model(model_name: str = "base"):
 
 # Import the API client classes
 from api_clients import GoogleClient, WaveSpeedClient, NewsApiClient, PixabayClient
+from server.core.wildlife_preflight import (
+    validate_claim_records,
+    validate_footage_records,
+    validate_script_text,
+    prepare_educational_photo_posts,
+    prepare_wildlife_reel_package,
+    prepare_wildlife_documentary_package,
+    assemble_wildlife_documentary_video,
+    probe_video_file,
+    write_wildlife_approval_queue,
+)
 
 # --- Constants for Pipeline Flow ---
 PIPELINE_STEPS = [
@@ -56,6 +68,15 @@ PIPELINE_STEPS = [
 ]
 
 # --- Helper Functions (ported from original script) ---
+
+def sha256_file(path: str) -> str:
+    """Hash large media files incrementally without loading them into memory."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 
 def format_timestamp(seconds: float) -> str:
     """Converts seconds (float) into MM:SS format."""
@@ -427,6 +448,41 @@ class Pipeline:
                 # Reload script in case it was modified by the user
                 script = open(script_file, "r", encoding="utf-8").read()
 
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                script_errors = validate_script_text(script)
+                if script_errors:
+                    raise ValueError("Wildlife script preflight failed: " + " | ".join(script_errors))
+
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                photo_manifest = os.path.join(output_dir, "wildlife_photo_manifest.json")
+                reel_manifest = os.path.join(output_dir, "wildlife_reels_manifest.json")
+                documentary_manifest = os.path.join(output_dir, "wildlife_manifest.json")
+                photo_package_path = None
+                reel_package_path = None
+                documentary_package_path = None
+                if self.config.get("GENERATE_WILDLIFE_PHOTO_POSTS", False) or os.path.isfile(photo_manifest):
+                    photo_package_path = prepare_educational_photo_posts(photo_manifest, output_dir)
+                    logging.info("Validated original-photo-only educational post package: %s", photo_package_path)
+                if os.path.isfile(reel_manifest):
+                    reel_package_path = prepare_wildlife_reel_package(reel_manifest, output_dir)
+                    logging.info("Validated three-Reel approval package: %s", reel_package_path)
+                if os.path.isfile(documentary_manifest):
+                    documentary_package_path = prepare_wildlife_documentary_package(
+                        documentary_manifest, script_file, output_dir
+                    )
+                    logging.info("Validated weekly eight-minute documentary package: %s", documentary_package_path)
+                if photo_package_path or reel_package_path or documentary_package_path:
+                    approval_queue_path = write_wildlife_approval_queue(
+                        output_dir, photo_package_path, reel_package_path, documentary_package_path
+                    )
+                    logging.info("Created human approval-only wildlife queue: %s", approval_queue_path)
+
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                if self.config.get("GENERATE_THUMBNAIL", False):
+                    raise RuntimeError("Wildlife safety gate: AI-generated thumbnails are disabled; use a rights-cleared real wildlife photograph.")
+                if self.config.get("GENERATE_TIMED_IMAGES", False):
+                    raise RuntimeError("Wildlife safety gate: AI-generated timed images are disabled; use rights-cleared, species-verified still photographs.")
+
             # --- Visuals and Audio ---
             if "Generate Thumbnail" in steps_to_run and self.config.get("GENERATE_THUMBNAIL", False) and os.path.exists(image_file):
                 logging.info(f"Skipping Generate Thumbnail, {image_file} already exists.")
@@ -553,7 +609,22 @@ class Pipeline:
             self._check_stop()
             
             bg_mode = self.config.get("BG_MODE", "AI Video")
-            if "Video Generation" in steps_to_run and bg_mode == "AI Video" and os.path.exists(bg_video_file):
+            if "Video Generation" in steps_to_run and self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                self.update_status(8, "⏳", 0.2)
+                if not documentary_package_path or not os.path.isfile(documentary_package_path):
+                    raise RuntimeError(
+                        "Wildlife documentary assembly blocked: a validated eight-minute "
+                        "documentary package is required. Reel/photo manifests cannot substitute."
+                    )
+                receipt_file = assemble_wildlife_documentary_video(
+                    documentary_package_path, output_dir, bg_video_file
+                )
+                logging.info(
+                    "Assembled an exact-duration 16:9 documentary video track from "
+                    "the package's selected, hash-verified footage: %s", receipt_file
+                )
+                self.update_status(8, "✅ 480s verified footage", 1.0)
+            elif "Video Generation" in steps_to_run and bg_mode == "AI Video" and os.path.exists(bg_video_file):
                 logging.info(f"Skipping Video Generation, {bg_video_file} already exists.")
                 self.update_status(8, "☑️", 1.0)
             elif "Video Generation" in steps_to_run:
@@ -672,6 +743,68 @@ class Pipeline:
                 self.update_status(9, "☑️", 1.0)
             self._check_stop()
 
+            if "Create Final Video" in steps_to_run and self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                receipt_file = os.path.join(output_dir, "wildlife_assembly_receipt.json")
+                manifest_file = os.path.join(output_dir, "wildlife_manifest.json")
+                if not os.path.isfile(receipt_file) or not os.path.isfile(manifest_file):
+                    raise RuntimeError("Final wildlife render blocked: no verified documentary assembly receipt exists.")
+                if not documentary_package_path or not os.path.isfile(documentary_package_path):
+                    raise RuntimeError("Final wildlife render blocked: validated documentary package is missing.")
+                with open(receipt_file, "r", encoding="utf-8") as receipt_handle:
+                    assembly_receipt = json.load(receipt_handle)
+                with open(manifest_file, "rb") as source_handle:
+                    current_manifest_digest = hashlib.sha256(source_handle.read()).hexdigest()
+                with open(script_file, "rb") as script_handle:
+                    current_script_digest = hashlib.sha256(script_handle.read()).hexdigest()
+                if assembly_receipt.get("manifest_sha256") != current_manifest_digest:
+                    raise RuntimeError("Final wildlife render blocked: footage manifest changed after preflight.")
+                if assembly_receipt.get("script_sha256") != current_script_digest:
+                    raise RuntimeError("Final wildlife render blocked: script changed after footage preflight.")
+                if assembly_receipt.get("package_sha256") != sha256_file(documentary_package_path):
+                    raise RuntimeError("Final wildlife render blocked: validated documentary package changed after assembly.")
+                assembled_path = os.path.realpath(
+                    os.path.join(output_dir, assembly_receipt.get("assembled_video_path", ""))
+                )
+                if os.path.commonpath([os.path.realpath(output_dir), assembled_path]) != os.path.realpath(output_dir):
+                    raise RuntimeError("Final wildlife render blocked: assembled video path escapes project workspace.")
+                if assembled_path != os.path.realpath(bg_video_file) or not os.path.isfile(assembled_path):
+                    raise RuntimeError("Final wildlife render blocked: assembled documentary video is missing or mismatched.")
+                if sha256_file(assembled_path) != assembly_receipt.get("assembled_video_sha256"):
+                    raise RuntimeError("Final wildlife render blocked: assembled documentary video changed after verification.")
+                assembled_info = probe_video_file(assembled_path)
+                if abs(assembled_info["duration_seconds"] - 480.0) > 0.5:
+                    raise RuntimeError("Final wildlife render blocked: assembled footage is not exactly eight minutes.")
+                if assembled_info["width"] != 1920 or assembled_info["height"] != 1080:
+                    raise RuntimeError("Final wildlife render blocked: assembled footage is not 1920x1080.")
+                for approved_asset in assembly_receipt.get("approved_assets", []):
+                    approved_path = os.path.realpath(os.path.join(output_dir, approved_asset["local_path"]))
+                    if os.path.commonpath([os.path.realpath(output_dir), approved_path]) != os.path.realpath(output_dir):
+                        raise RuntimeError("Final wildlife render blocked: approved asset path escapes project workspace.")
+                    if not os.path.isfile(approved_path):
+                        raise RuntimeError(f"Final wildlife render blocked: approved clip is missing: {approved_asset['asset_id']}.")
+                    if sha256_file(approved_path) != approved_asset.get("sha256"):
+                        raise RuntimeError(f"Final wildlife render blocked: approved clip changed: {approved_asset['asset_id']}.")
+
+            if (
+                "Create Final Video" in steps_to_run
+                and self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+                and os.path.isfile(final_video_file)
+            ):
+                raise RuntimeError(
+                    "Wildlife final render blocked: refusing to reuse or overwrite an existing MP4. "
+                    "Move the previous output outside this project folder before requesting a fresh render."
+                )
+
+            if (
+                "Create Final Video" in steps_to_run
+                and self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+            ):
+                narration_duration = self._get_audio_length(final_audio)
+                if not 478.0 <= narration_duration <= 480.0:
+                    raise RuntimeError(
+                        f"Wildlife narration must be 478–480 seconds before final mux; found {narration_duration:.3f} seconds."
+                    )
+
             if "Create Final Video" in steps_to_run and os.path.exists(final_video_file):
                 # If captions are enabled, force re-assembly so they get baked into the video
                 if need_captions and os.path.exists(captions_file):
@@ -683,6 +816,11 @@ class Pipeline:
             if "Create Final Video" in steps_to_run and not os.path.exists(final_video_file):
                 self.update_status(10, "⏳", 0.2)
                 aspect = self.config.get("VIDEO_ASPECT_RATIO", "16:9")
+                if (
+                    self.config.get("WILDLIFE_PRODUCTION_MODE", False)
+                    and aspect not in ("16:9", "16:9 (Horizontal)")
+                ):
+                    raise RuntimeError("Wildlife documentary output must remain 16:9; vertical/square output is not permitted.")
                 if aspect == "9:16": output_size = "1080x1920"
                 elif aspect == "1:1": output_size = "1080x1080"
                 else: output_size = "1920x1080"
@@ -801,11 +939,14 @@ class Pipeline:
                         logging.debug(f"Final Filter Chain: {final_filter_chain}")
                         ffmpeg_cmd.extend(["-filter_complex", final_filter_chain])
                     
+                    if self.config.get("WILDLIFE_PRODUCTION_MODE", False):
+                        ffmpeg_cmd.extend(["-af", "apad"])
                     ffmpeg_cmd.extend([
                         "-map", final_video_map_tag,
-                        "-map", f"{audio_map_index}:a:0", 
+                        "-map", f"{audio_map_index}:a:0",
                         "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                        "-t", str(audio_len), raw_video_file
+                        "-t", "480" if self.config.get("WILDLIFE_PRODUCTION_MODE", False) else str(audio_len),
+                        raw_video_file
                     ])
                     
                     logging.debug(f"Executing FFMPEG command: {' '.join(ffmpeg_cmd)}")
@@ -873,6 +1014,21 @@ class Pipeline:
                 self.update_status(10, "✅", 1.0)
             else:
                 self.update_status(10, "⏭️", 1.0)
+
+            if self.config.get("WILDLIFE_PRODUCTION_MODE", False) and "Create Final Video" in steps_to_run:
+                if not os.path.isfile(final_video_file):
+                    raise RuntimeError("Wildlife final render failed: final documentary MP4 is missing.")
+                final_info = probe_video_file(final_video_file)
+                if abs(final_info["duration_seconds"] - 480.0) > 0.5:
+                    raise RuntimeError(
+                        f"Wildlife final render must be exactly 480 seconds; found {final_info['duration_seconds']:.3f}."
+                    )
+                if final_info["width"] != 1920 or final_info["height"] != 1080:
+                    raise RuntimeError("Wildlife final render must be 1920x1080 (16:9).")
+                if not final_info.get("has_audio"):
+                    raise RuntimeError("Wildlife final render must contain the narration audio stream.")
+                logging.info("Final wildlife documentary verified: 480 seconds, 1920x1080, with audio.")
+
             self._check_stop()
 
             # --- Final Metadata (RUNS BEFORE TIMESTAMPS) ---

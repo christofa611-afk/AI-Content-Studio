@@ -3,7 +3,7 @@ tests/test_v3_intelligence.py
 
 Comprehensive tests for AI Content Studio v3.0 upgrades:
 - ModelGateway v3 task-aware routing, JSON extraction, and cost/token telemetry
-- PackagingAgent (AI Thumbnail Lab + 1-to-10 Omnichannel Factory)
+- PackagingAgent (Facebook wildlife thumbnail and distribution package)
 - Closed-loop Channel Performance Brain (LearningAgent + AnalyticsSnapshot)
 - Semantic Director beat detection
 - AI Timeline Co-Editor typed reversible operations + Undo snapshot
@@ -12,6 +12,7 @@ Comprehensive tests for AI Content Studio v3.0 upgrades:
 """
 
 from unittest.mock import patch
+import pytest
 from server.core.model_gateway import ModelGateway, BaseModelProvider
 from server.core.agent_system import PackagingAgent, LearningAgent
 from server.core.director_engine import detect_semantic_beats
@@ -39,20 +40,25 @@ class FakeV3Provider(BaseModelProvider):
     "predicted_ctr_score": 93,
     "why_it_clicks": "High contrast visual metaphor"
   }],
-  "youtube_description": "How quantum computing reshapes AI.",
+  "facebook_caption": "How quantum computing reshapes AI.",
   "seo_tags": ["quantum", "ai", "cybersecurity"],
   "pinned_comment": "Are we ready for post-quantum AI?"
 }
 ```"""
-        if "omnichannel" in p or "x_thread" in p:
+        if "facebook-only" in p or "facebook_reel_hooks" in p:
             return """{
   "topic": "Quantum AI",
-  "youtube_chapters": ["00:00 Hook", "00:30 The Shift"],
-  "short_hooks": ["Your passwords expire soon."],
-  "x_thread": ["1/ Quantum AI just crossed a threshold.", "2/ Here is why it matters."],
-  "linkedin_post": "Quantum + AI is moving faster than expected.",
-  "newsletter_summary": "This week: Quantum AI breakthroughs.",
-  "instagram_caption": "The future just arrived. #quantum #ai"
+  "facebook_reel_hooks": [
+    "Your passwords may change sooner than you think.",
+    "Here is the overlooked science behind quantum AI.",
+    "One surprising fact about quantum computing."
+  ],
+  "facebook_caption": "AI-generated visual reconstruction. A source-backed explanation of the science.",
+  "educational_image_captions": [
+    "A clear educational fact about quantum computing.",
+    "A second source-backed takeaway for the image post."
+  ],
+  "pinned_comment": "Which part should we explain next?"
 }"""
         if "retention video editor" in p or "beats" in p:
             return '{"beats": [{"timestamp": 2.5, "duration": 1.6, "beat_type": "stat", "zoom_scale": 1.16, "sfx": "whoosh", "reason": "Big stat reveal"}]}'
@@ -83,7 +89,7 @@ def test_model_gateway_v3_routing_and_telemetry():
     assert "general" in summary["by_task"]
 
 
-def test_packaging_and_omnichannel_agent():
+def test_facebook_packaging_and_distribution_agent():
     mock_gw = _make_mock_gateway()
     with patch("server.core.agent_system.gateway", mock_gw):
         agent = PackagingAgent()
@@ -91,15 +97,16 @@ def test_packaging_and_omnichannel_agent():
         assert len(bundle.title_variants) == 1
         assert bundle.thumbnail_concepts[0].predicted_ctr_score == 93
 
-        pack = agent.repurpose_omnichannel("Quantum AI", "Full script about quantum AI.")
-        assert len(pack.x_thread) == 2
-        assert len(pack.short_hooks) >= 1
+        pack = agent.create_facebook_distribution_pack("Quantum AI", "Full script about quantum AI.")
+        assert len(pack.facebook_reel_hooks) == 3
+        assert len(pack.educational_image_captions) == 2
+        assert len(pack.facebook_caption) > 0
 
 
 def test_channel_performance_brain_closed_loop():
     agent = LearningAgent()
     saved = agent.record_analytics_snapshot(
-        platform="youtube",
+        platform="facebook",
         video_id="test_v3_vid_001",
         title="How AI Agents Work",
         metrics={"views": 25000, "ctr": 9.2, "avg_retention": 71.5, "style": "Cinematic Documentary"},
@@ -151,17 +158,41 @@ def test_media_accel_and_framing():
 
 def test_mcp_gateway_v3_tools_and_approval():
     tool_names = {t["name"] for t in mcp_registry.list_tools()}
-    assert {"web_researcher", "trend_scanner", "broll_finder", "loudness_normalizer", "packaging_lab", "channel_brain_analyzer", "social_publish_dispatcher"}.issubset(tool_names)
+    assert {"web_researcher", "trend_scanner", "loudness_normalizer", "packaging_lab", "channel_brain_analyzer", "social_publish_dispatcher"}.issubset(tool_names)
 
     # Approval-gated publish tool must block without explicit user approval
     blocked = mcp_registry.execute_tool(
         "social_publish_dispatcher",
-        {"platform": "youtube", "video_path": "out.mp4", "title": "Test"},
+        {"platform": "facebook", "scheduler": "buffer", "text": "Draft", "asset_id": "asset-1", "media_type": "video", "post_type": "reel", "ai_disclosure": "AI-generated visual reconstruction."},
         granted_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
         user_approved=False,
     )
     assert blocked.success is False
     assert blocked.requires_approval_prompt is True
+
+    # Other social platforms are rejected even after the tool-level approval gate.
+    rejected = mcp_registry.execute_tool(
+        "social_publish_dispatcher",
+        {"platform": "instagram", "scheduler": "buffer"},
+        granted_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
+        user_approved=True,
+    )
+    assert rejected.success is False
+    assert "Facebook only" in (rejected.error or "")
+
+    # Scheduling remains blocked until Drive archive verification is implemented.
+    blocked_schedule = mcp_registry.execute_tool(
+        "social_publish_dispatcher",
+        {
+            "platform": "facebook", "scheduler": "buffer",
+            "approval_status": "APPROVED", "approval_reference": "APPROVED-1",
+            "drive_file_id": "unverified-drive-id", "due_at": "2026-12-15T09:00:00+02:00",
+        },
+        granted_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
+        user_approved=True,
+    )
+    assert blocked_schedule.success is False
+    assert "Drive integration" in (blocked_schedule.error or "")
 
     # Loudness normalizer executes cleanly
     ok = mcp_registry.execute_tool("loudness_normalizer", {"target_lufs": -14.0})
@@ -216,7 +247,7 @@ def test_local_audio_voice_detection():
     assert _detect_edge_voice("یہ ایک ٹیسٹ ہے") == "ur-PK-AsadNeural"
 
 
-def test_milestone1_groq_stock_media_health_and_secret_masking():
+def test_milestone1_groq_health_secret_masking_and_stock_disabled():
     from config import SENSITIVE_KEYS
     from server.core.stock_media import StockMediaEngine
 
@@ -236,10 +267,9 @@ def test_milestone1_groq_stock_media_health_and_secret_masking():
     ids = {c["id"] for c in health["checks"]}
     assert {"ollama", "edge_tts", "ffmpeg_gpu", "gemini", "groq", "pexels", "fal", "tavily"}.issubset(ids)
 
-    # Verify StockMediaEngine graceful no-key behavior
-    sm = StockMediaEngine(config={})
-    assert sm.search_pexels_videos("cyberpunk") == []
-    assert sm.generate_fal_image("neon city", "out.png") is False
+    # Stock and paid image-provider access is deliberately disabled for this project.
+    with pytest.raises(RuntimeError, match="disabled for this project"):
+        StockMediaEngine(config={})
 
 
 def test_milestone2_retention_simulator_and_autofix():
@@ -252,7 +282,7 @@ def test_milestone2_retention_simulator_and_autofix():
         res = simulate_audience_retention(
             topic="Quantum AI Chips",
             script_text="Hey guys, welcome back to the channel! Today we are going to talk about quantum chips and how they work in data centers.",
-            platform="YouTube Shorts",
+            platform="Facebook Reels",
         )
         assert res.engine_used == "heuristic"
         assert len(res.persona_verdicts) == 5

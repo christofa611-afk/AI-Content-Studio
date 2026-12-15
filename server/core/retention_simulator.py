@@ -36,7 +36,7 @@ class RetentionPoint(BaseModel):
 
 class RetentionSimulationResult(BaseModel):
     topic: str
-    platform: str = "YouTube Shorts"
+    platform: str = "Facebook Reels"
     estimated_duration_sec: float
     overall_retention_score: int = Field(ge=0, le=100)
     predicted_3s_hold_pct: int = Field(ge=0, le=100)
@@ -72,7 +72,7 @@ def _estimate_duration_sec(script_text: str) -> float:
 def _deterministic_retention_fallback(
     topic: str,
     script_text: str,
-    platform: str = "YouTube Shorts",
+    platform: str = "Facebook Reels",
 ) -> RetentionSimulationResult:
     """Offline heuristic retention engine when no LLM provider is configured."""
     dur = _estimate_duration_sec(script_text)
@@ -112,7 +112,7 @@ def _deterministic_retention_fallback(
     personas = [
         PersonaVerdict(
             persona_name="Maya — Busy Scroller",
-            persona_role="Mobile Shorts / TikTok Viewer",
+            persona_role="Mobile short-form viewer",
             hook_score=hold_3s,
             completion_probability=max(25, hold_3s - 12),
             drop_off_second=2.5 if has_weak_opener else round(dur * 0.6, 1),
@@ -184,16 +184,16 @@ def _deterministic_retention_fallback(
 def simulate_audience_retention(
     topic: str,
     script_text: str,
-    platform: str = "YouTube Shorts",
+    platform: str = "Facebook Reels",
 ) -> RetentionSimulationResult:
     """
     Simulates 5 distinct synthetic viewer personas watching the script before rendering,
     returning second-by-second retention curve, drop-off timestamps, and exact rewrite fixes.
     """
     est_dur = _estimate_duration_sec(script_text)
-    prompt = f"""You are a world-class YouTube & Short-Form Audience Retention Scientist.
+    prompt = f"""You are a world-class Facebook Reels and wildlife-education audience retention scientist.
 Simulate 5 realistic viewer personas watching this video script BEFORE it is rendered:
-1. Maya — Busy Scroller (Mobile Shorts/TikTok thumb — ruthless on seconds 0-3)
+1. Maya — Busy Scroller (Facebook Reels viewer — ruthless on seconds 0-3)
 2. Dr. Tariq — Skeptical Fact-Checker (demands proof, numbers, zero fluff)
 3. Alex — Niche Enthusiast (wants novel insight, hates recycled basics)
 4. Zara — Visual & Pacing Critic (flags slow sentences, dead air, lack of pattern interrupts)
@@ -257,7 +257,7 @@ def apply_retention_fixes(
     script_text: str,
     optimized_hook: str,
     actionable_rewrites: List[str],
-    platform: str = "YouTube Shorts",
+    platform: str = "Facebook Reels",
 ) -> Dict[str, Any]:
     """Rewrites the script applying all retention simulator fixes in 1 click."""
     fixes_block = "\n".join(f"- {r}" for r in (actionable_rewrites or []))
@@ -283,7 +283,7 @@ Return JSON ONLY:
     try:
         data = gateway.generate_json(
             prompt,
-            system_prompt="You are an elite short-form & YouTube script doctor.",
+            system_prompt="You are an elite short-form & Facebook wildlife script doctor.",
             task="creative",
         )
         return {

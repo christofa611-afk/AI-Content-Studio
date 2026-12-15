@@ -149,6 +149,12 @@ class AutonomousStudioOrchestrator:
         return output_data
 
     def render_approved_storyboard(self, scenes_override: Optional[List[Dict[str, Any]]] = None) -> str:
+        raise RuntimeError(
+            "The legacy local/stock/fal renderer is disabled for this project. "
+            "Use the hosted AI wildlife workflow only after the free generation quota "
+            "and full-size Google Drive archive have been verified."
+        )
+
         """
         Synthesizes narration, visual frames/B-roll, and renders the approved Storyboard plan
         into a master MP4 video file inside workspace/plan_<job_id>/master_render.mp4.

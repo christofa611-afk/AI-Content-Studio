@@ -329,6 +329,50 @@ class GoogleClient:
         script_length = config.get("SCRIPT_LENGTH", "Medium (~5 minutes)")
         story_arc = config.get("STORY_ARC", "None")
 
+        if config.get("WILDLIFE_PRODUCTION_MODE", False):
+            format_name = config.get("WILDLIFE_VIDEO_LENGTH", "8-minute documentary")
+            length_targets = {
+                "15-second Reel": "30–40 spoken words maximum; compress all five beats into the 15-second runtime.",
+                "3-3.5-minute": "450–520 spoken words, paced for a crisp 3–3.5-minute documentary.",
+                "8-minute documentary": "approximately 1,000–1,200 spoken words for an 8-minute documentary.",
+            }
+            length_rule = length_targets.get(format_name, length_targets["8-minute documentary"])
+            wildlife_prompt = f"""
+You are the factual wildlife documentary writer for Nature Frontiers SA.
+Create a single-narrator African wildlife documentary script using ONLY the supplied research.
+Voiceover delivery: natural, clear, unhurried narration with the mature, grounded warmth of a passionate wildlife storyteller around 45 years old. Keep the energy engaged but never shouty or sensational. Pronounce scientific names carefully; use measured pauses and clean sentence rhythms. Do not anthropomorphise animals or perform fictional animal dialogue.
+Never invent an encounter, sequence, measurement, outcome, habitat, species, or animal intention.
+If the research does not document the requested predator/prey encounter or its outcome, state that the evidence is insufficient and do not fabricate it.
+Every biological measurement must be stated with its source and context. Avoid unsupported PSI/bite-force claims.
+Do not anthropomorphize animal emotions. No fictional dialogue. No generic outro.
+You MUST use this exact five-beat structure, in this order, for every production:
+**BEAT 1: The Cold-Open Clash & Biological Paradox**
+**BEAT 2: The Tactical Blueprint — Unsaturated Angle Deep Dive**
+**BEAT 3: The Escalation / Predator Counter-Move**
+**BEAT 4: The Verifiable Climax & Resolution**
+**BEAT 5: The Ecosystem Loop & Follow Hook**
+Beat 1 opens with a documented moment and a sourced biological paradox, then asks a question answerable from the documented outcome.
+Beat 2 explains a sourced anatomical, sensory, tactical, or ecological mechanism.
+Beat 3 introduces only a documented counter-move or ecological complication.
+Beat 4 gives the documented resolution. Where the documented sequence permits, place the answer to Beat 1's question in the final 15–20 seconds of Beat 4 (after the 90% point); delay only the explanation, never distort, conceal, or invent evidence. Never invent suspense.
+Beat 5 ends with an evidence-grounded teaser for another predator/prey interaction in the SAME African ecosystem. No generic like/follow outro.
+For the 3–3.5-minute format, use these reference beat timings: Beat 1 0:00–0:15; Beat 2 0:15–1:30; Beat 3 1:30–2:30; Beat 4 2:30–3:15; Beat 5 final 10 seconds (approximately 3:15–3:25).
+For the 8-minute format, preserve the same five-beat order, keep Beat 1 within the opening 15 seconds, expand the tactical and escalation evidence, resolve the encounter by approximately 7:50, and reserve the final 10 seconds for Beat 5.
+For a 15-second Reel, compress all five beats into the available runtime; do not apply the long-form timestamps or word counts.
+Use a three-column Markdown table with exactly these columns:
+| Timestamp | Visual Cue & [On-Screen Text] | Spoken Narration |
+For narrated video, add a specific [VISUAL CUE] after every 1–2 spoken sentences and plan a shot change every 3–5 seconds. Add [ON-SCREEN TEXT] callouts every 3–5 seconds, each formatted as [ON-SCREEN TEXT] [2–4 WORD HOOK], and only use sourced numbers/labels. For the 8-minute documentary only, append the production placeholders [ASSET: UNASSIGNED] [SOURCE IN: UNASSIGNED] inside every visual-cue cell. Never invent asset IDs or source in-points. A human editor must replace both placeholders with the exact reviewed manifest asset ID and source time before documentary preflight. Do not alter the five-beat story or apply these markers to the 15-second Reel format.
+Clearly state **Unsaturated Angle: A**, **B**, or **C** and explain why it is underused but supported by the research.
+After the table, include **Facebook Title/Hook Options** with exactly three high-curiosity title/thumbnail options.
+The final question from Beat 1 must be answered by the verified evidence in Beat 4, not by a fabricated cliffhanger.
+FORMAT: {format_name}. LENGTH: {length_rule}
+TOPIC: {topic}
+RESEARCH (the only factual basis):
+{research}
+Return the complete script, the unsaturated angle, and exactly three Facebook hook options. Do not add facts absent from the research.
+"""
+            return self._generate_text(wildlife_prompt)
+
         # Pull style profile — single source of truth
         profile = get_style_profile(content_style)
         tts_instruction = profile["tts"]

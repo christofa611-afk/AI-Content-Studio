@@ -69,17 +69,17 @@ def test_conversion_ignores_client_filename(tmp_path):
     assert result["path"].startswith("workspace/tools_output/")
     assert run.call_args.args[0][-1] == result["path"]
 
-def test_oauth_requires_state_and_consumes_it_once():
-    assert client.get("/api/social/youtube/callback?code=example").status_code == 400
-    state = "test-oauth-state"
-    with SessionLocal() as db:
-        db.add(OAuthState(state_hash=hashlib.sha256(state.encode()).hexdigest(), expires_at=datetime.utcnow()+timedelta(minutes=1)))
-        db.commit()
-    with TestClient(app) as browser:
-        browser.cookies.set("studio_oauth_state", state)
-        with patch("server.routers.social.youtube_flow", side_effect=RuntimeError("provider unavailable")):
-            assert browser.get("/api/social/youtube/callback", params={"code": "example", "state": state}).status_code == 502
-            assert browser.get("/api/social/youtube/callback", params={"code": "example", "state": state}).status_code == 400
+def test_youtube_routes_are_not_exposed_and_buffer_status_is_safe():
+    assert authorized.get("/api/social/youtube/callback?code=example").status_code == 404
+    assert authorized.post("/api/publish/youtube", json={}).status_code == 404
+    status = authorized.get("/api/social/status")
+    assert status.status_code == 200
+    payload = status.json()
+    assert payload["publishing_platform"] == "facebook"
+    assert payload["scheduler"] == "buffer"
+    assert payload["publishing_enabled"] is False
+    assert payload["approval_required"] is True
+    assert "BUFFER_API_KEY" not in str(payload)
 
 def test_queued_work_is_persisted_and_resubmitted_after_restart():
     job_id = create_job("durability")

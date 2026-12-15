@@ -9,35 +9,13 @@ import tempfile
 import pysubs2
 import cv2
 import numpy as np
-import requests
-from server.core.youtube_downloader import download_youtube_video
 from server.core import clip_intelligence as ci
 from pipeline import generate_captions
 from api_clients import GoogleClient
 from config import load_config
 
-OUT_W, OUT_H = 1080, 1920  # YouTube Shorts native resolution
+OUT_W, OUT_H = 1080, 1920  # 9:16 vertical social video output
 
-
-def fetch_b_roll_video(query: str, api_key: str, output_path: str) -> bool:
-    if not api_key: return False
-    try:
-        res = requests.get(
-            "https://pixabay.com/api/videos/",
-            params={"key": api_key, "q": query, "video_type": "film", "per_page": 3},
-            timeout=10,
-        )
-        res.raise_for_status()
-        data = res.json()
-        if data.get("hits") and len(data["hits"]) > 0:
-            video_url = data["hits"][0]["videos"]["medium"]["url"]
-            video_data = requests.get(video_url, timeout=20).content
-            with open(output_path, "wb") as f:
-                f.write(video_data)
-            return True
-    except Exception as e:
-        logging.error(f"Failed to fetch B-Roll: {e}")
-    return False
 
 def compute_audio_energy_peaks(video_path: str, sample_interval_sec: float = 1.0) -> list:
     """Computes audio RMS energy envelope per interval to detect excitement, vocal spikes, and volume peaks."""
@@ -392,12 +370,10 @@ def analyze_video(source: str, is_local: bool, job_id: str, update_job_callback,
         min_duration = max(5.0, float(min_duration))
         max_duration = max(min_duration + 5.0, float(max_duration))
         
-        if is_local:
-            update_job_callback(job_id, step="Processing Local Video", progress=0.05)
-            video_path = source
-        else:
-            update_job_callback(job_id, step="Downloading Video", progress=0.05)
-            video_path = download_youtube_video(source, output_dir)
+        if not is_local:
+            raise ValueError("Remote video URL downloads are disabled. Process only approved AI-generated media already present in the workspace.")
+        update_job_callback(job_id, step="Processing approved workspace video", progress=0.05)
+        video_path = source
         
         update_job_callback(job_id, step="Measuring vocal energy & scene dynamics", progress=0.15)
         audio_profile = compute_audio_energy_peaks(video_path)
@@ -610,7 +586,7 @@ def _load_job_words(output_dir: str) -> list:
     return []
 
 
-def render_youtube_clips(job_id: str, video_path: str, selected_clips: list, update_job_callback):
+def render_vertical_clips(job_id: str, video_path: str, selected_clips: list, update_job_callback):
     try:
         config = load_config()
         output_dir = os.path.join("workspace", f"clipper_{job_id}")
@@ -662,35 +638,6 @@ def render_youtube_clips(job_id: str, video_path: str, selected_clips: list, upd
                     except Exception as ripple_err:
                         logging.warning(f"Transcript ripple splice skipped for {clip_name}: {ripple_err}")
                         kept = None
-
-                # ---- Dynamic B-roll ----
-                try:
-                    pixabay_key = config.get("PIXABAY_API_KEY", "")
-                    broll_timeline = clip.get("broll", []) or []
-                    if pixabay_key and broll_timeline:
-                        current_vid = out_path
-                        for b_idx, b_item in enumerate(broll_timeline):
-                            b_subj = str(b_item.get("subject", "")).lower().strip()
-                            if not b_subj or b_subj == "none":
-                                continue
-                            b_start = float(b_item.get("start_offset", 2))
-                            b_end = float(b_item.get("end_offset", b_start + 3))
-                            if b_end <= b_start:
-                                continue
-                            b_roll_path = os.path.join(output_dir, f"broll_{idx}_{b_idx}.mp4")
-                            if fetch_b_roll_video(b_subj, pixabay_key, b_roll_path):
-                                overlay_path = os.path.join(output_dir, f"broll_overlay_{idx}_{b_idx}.mp4")
-                                _run_ffmpeg([
-                                    "-i", current_vid, "-i", b_roll_path, "-filter_complex",
-                                    f"[1:v]scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=increase,crop={OUT_W}:{OUT_H},"
-                                    f"setpts=PTS-STARTPTS+{b_start}/TB[broll];"
-                                    f"[0:v][broll]overlay=eof_action=pass:enable='between(t,{b_start},{b_end})'[v]",
-                                    "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast",
-                                    "-crf", "18", "-c:a", "copy", overlay_path])
-                                current_vid = overlay_path
-                        out_path = current_vid
-                except Exception as e:
-                    logging.error(f"Dynamic B-Roll injection failed for {clip_name}: {e}")
 
                 # ---- Background music with real sidechain ducking (voice stays at full level) ----
                 try:

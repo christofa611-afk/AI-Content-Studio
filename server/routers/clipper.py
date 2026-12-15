@@ -6,16 +6,9 @@ import traceback
 import re
 
 from server.core.queue import create_job, submit_to_queue, update_job, manager
-from pipeline_shorts import analyze_video, render_youtube_clips
+from pipeline_shorts import analyze_video, render_vertical_clips
 
 router = APIRouter()
-
-class ClipperRequest(BaseModel):
-    url: str
-    num_clips: int = Field(3, ge=1, le=20)
-    min_duration: float = Field(15.0, ge=5, le=120)
-    max_duration: float = Field(60.0, ge=10, le=180)
-    language: Optional[str] = "auto"
 
 def _make_callback():
     def update_callback(j_id, step, progress, result=None, error=None):
@@ -30,21 +23,6 @@ def _fail(job_id: str, e: Exception):
     traceback.print_exc()
     update_job(job_id, status="failed", error=str(e))
     manager.broadcast(job_id, {"type": "log", "message": f"Error: {str(e)}", "progress": 1.0})
-
-def run_analyze_task(job_id: str, req: ClipperRequest):
-    try:
-        analyze_video(req.url, False, job_id, _make_callback(), req.num_clips,
-                      req.min_duration, req.max_duration, req.language)
-    except Exception as e:
-        _fail(job_id, e)
-
-@router.post("/analyze")
-def start_analyze(req: ClipperRequest):
-    if req.max_duration <= req.min_duration:
-        raise HTTPException(status_code=400, detail="max_duration must be greater than min_duration.")
-    job_id = create_job(f"clipper_{req.url[:20]}")
-    submit_to_queue(run_analyze_task, job_id, req)
-    return {"job_id": job_id, "message": "Analysis queued successfully."}
 
 from fastapi import UploadFile, File, Form
 import shutil
@@ -103,7 +81,7 @@ class RenderRequest(BaseModel):
 
 def run_render_task(job_id: str, req: RenderRequest):
     try:
-        render_youtube_clips(req.job_id, req.video_path, req.selected_clips, _make_callback())
+        render_vertical_clips(req.job_id, req.video_path, req.selected_clips, _make_callback())
     except Exception as e:
         _fail(job_id, e)
 

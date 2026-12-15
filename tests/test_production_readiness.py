@@ -50,20 +50,25 @@ def test_wavespeed_key_synchronization(tmp_path):
     assert saved["WAVESPEED_AI_KEY"] == "ws_live_secret_987654"
 
 def test_publish_and_social_path_traversal_blocked():
-    """Verifies /api/publish/youtube and /api/social/export-bundle block paths outside workspace."""
+    """Verifies retired non-Facebook publishing and export endpoints are unavailable."""
     res1 = client.post("/api/publish/youtube", json={
         "video_path": "config.json",
         "title": "Test",
         "description": "Desc",
         "tags": "tag"
     })
-    assert res1.status_code == 403
+    assert res1.status_code == 404
 
     res2 = client.post("/api/social/export-bundle", json={
         "video_path": "../secret.mp4",
         "title": "Test"
     })
-    assert res2.status_code == 403
+    assert res2.status_code == 404
+
+    # The old URL-based/local clipper and stock/paid director routes are not active.
+    assert client.post("/api/clipper/analyze", json={"url": "https://example.org/video.mp4"}).status_code == 404
+    assert client.post("/api/director/process", json={"url": "https://example.org/video.mp4"}).status_code == 404
+    assert client.post("/api/director/render-plan", json={"job_id": "legacy"}).status_code == 404
 
 def test_explainer_local_file_path_traversal_blocked():
     """Verifies ExplainerEngine blocks copying local files outside workspace."""
@@ -95,33 +100,16 @@ def test_tools_media_workspace_resolution():
         if os.path.exists(dummy_file):
             os.remove(dummy_file)
 
-def test_storyboard_master_render():
-    """Verifies AutonomousStudioOrchestrator.render_approved_storyboard produces an MP4 in workspace."""
+def test_legacy_storyboard_renderer_fails_closed():
+    """Prevents the old stock/fal/local renderer from running for this project."""
     from server.core.queue import create_job, save_stage_checkpoint
     from server.core.orchestrator import AutonomousStudioOrchestrator
 
-    job_id = create_job("Test Storyboard Render", job_type="plan")
-    mock_plan = {
-        "title": "Quantum Horizons",
-        "hook": "Quantum computing is here.",
-        "style": "Cinematic Documentary",
-        "scenes": [
-            {
-                "scene_number": 1,
-                "duration_estimate_sec": 3.0,
-                "speaker": "Host",
-                "narration": "Welcome to the future of quantum computing.",
-                "visual_description": "Futuristic quantum processor core",
-                "camera_framing": "Wide",
-                "locked": True
-            }
-        ]
-    }
-    save_stage_checkpoint(job_id, "storyboard", mock_plan)
-
-    orch = AutonomousStudioOrchestrator(job_id=job_id)
-    with patch("server.core.orchestrator.load_config", return_value={"GEMINI_API_KEY": "", "WAVESPEED_API_KEY": "", "PIXABAY_API_KEY": ""}):
-        out_mp4 = orch.render_approved_storyboard()
-    assert os.path.exists(out_mp4)
-    assert out_mp4.startswith("workspace/")
-    assert out_mp4.endswith("master_render.mp4")
+    job_id = create_job("Disabled Legacy Renderer", job_type="plan")
+    save_stage_checkpoint(job_id, "storyboard", {
+        "title": "Wildlife test",
+        "scenes": [{"scene_number": 1, "narration": "A factual wildlife explanation."}],
+    })
+    orchestrator = AutonomousStudioOrchestrator(job_id=job_id)
+    with pytest.raises(RuntimeError, match="legacy local/stock/fal renderer is disabled"):
+        orchestrator.render_approved_storyboard()

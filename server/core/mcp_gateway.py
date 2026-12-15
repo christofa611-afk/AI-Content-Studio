@@ -150,50 +150,6 @@ class MCPPluginRegistry:
             _handle_trend_scan,
         )
 
-        # 3. B-Roll Query Plugin (Wired to Pixabay when configured)
-        def _handle_broll(p: Dict[str, Any]) -> Dict[str, Any]:
-            import requests
-            from config import load_config
-            query = str(p.get("query", "")).strip()
-            limit = int(p.get("limit", 3))
-            cfg = load_config()
-            api_key = cfg.get("PIXABAY_API_KEY", "")
-            if api_key and query:
-                res = requests.get(
-                    "https://pixabay.com/api/videos/",
-                    params={"key": api_key, "q": query, "per_page": max(3, min(10, limit))},
-                    timeout=8,
-                )
-                if res.status_code == 200:
-                    hits = res.json().get("hits", [])[:limit]
-                    return {
-                        "provider": "Pixabay",
-                        "keywords": query,
-                        "clips_found": len(hits),
-                        "results": [
-                            {"id": h.get("id"), "tags": h.get("tags"), "duration": h.get("duration"),
-                             "url": h.get("videos", {}).get("medium", {}).get("url")}
-                            for h in hits
-                        ],
-                    }
-            return {
-                "provider": "Pixabay (configure PIXABAY_API_KEY for live stock results)",
-                "keywords": query,
-                "clips_found": 0,
-                "results": [],
-            }
-
-        self.register_tool(
-            MCPToolDefinition(
-                name="broll_finder",
-                category="media",
-                description="Queries Pixabay stock video library for contextual B-Roll clips.",
-                required_permissions=[PluginPermission.EXTERNAL_NETWORK],
-                input_schema={"query": "string", "limit": "int"},
-            ),
-            _handle_broll,
-        )
-
         # 4. Audio Loudness Normalizer Plugin
         self.register_tool(
             MCPToolDefinition(
@@ -247,22 +203,53 @@ class MCPPluginRegistry:
             _handle_channel_brain,
         )
 
-        # 7. Publish Dispatcher Plugin (Sensitive, Approval-Gated)
+        # 7. Facebook / Buffer Dispatcher (Sensitive, Approval-Gated)
+        def _handle_social_publish(p: Dict[str, Any]) -> Dict[str, Any]:
+            platform = str(p.get("platform", "facebook")).casefold()
+            scheduler = str(p.get("scheduler", "buffer")).casefold()
+            if platform != "facebook":
+                raise ValueError("This project publishes to Facebook only.")
+            if scheduler != "buffer":
+                raise ValueError("Buffer is the only approved scheduler for this project.")
+            if str(p.get("approval_status", "")).upper() == "APPROVED":
+                raise RuntimeError(
+                    "Scheduling is disabled until a Drive integration independently verifies "
+                    "the archived master file and its SHA-256 receipt."
+                )
+            from server.core.buffer_facebook import BufferFacebookClient
+            client = BufferFacebookClient()
+            common = {
+                "text": str(p.get("text", "")),
+                "asset_id": str(p.get("asset_id", "")),
+                "media_type": str(p.get("media_type", "")),
+                "post_type": str(p.get("post_type", "post")),
+                "ai_disclosure": str(p.get("ai_disclosure", "")),
+            }
+            post = client.create_draft(**common)
+            return {"platform": "facebook", "scheduler": "buffer", "status": "draft_for_human_review", "post": post}
+
         self.register_tool(
             MCPToolDefinition(
                 name="social_publish_dispatcher",
                 category="publishing",
-                description="Dispatches finalized video packages to connected social platforms.",
+                description="Creates Facebook drafts in Buffer. Scheduling requires explicit approval and a verified Drive archive receipt.",
                 required_permissions=[PluginPermission.PUBLISH_CONTENT, PluginPermission.EXTERNAL_NETWORK],
                 requires_approval=True,
-                input_schema={"platform": "string", "video_path": "string", "title": "string"},
+                input_schema={
+                    "platform": "facebook",
+                    "scheduler": "buffer",
+                    "text": "string",
+                    "asset_id": "string",
+                    "media_type": "image|video",
+                    "post_type": "post|reel",
+                    "ai_disclosure": "string",
+                    "approval_status": "optional APPROVED",
+                    "approval_reference": "optional string",
+                    "drive_file_id": "optional verified Drive file ID",
+                    "due_at": "optional ISO-8601 timestamp",
+                },
             ),
-            lambda p: {
-                "platform": p.get("platform", "youtube"),
-                "video_path": p.get("video_path", ""),
-                "title": p.get("title", ""),
-                "status": "staged_for_authorized_upload",
-            },
+            _handle_social_publish,
         )
 
 

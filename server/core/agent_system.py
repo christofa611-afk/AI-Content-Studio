@@ -60,7 +60,7 @@ class ScriptScene(BaseModel):
     narration: str
     visual_description: str
     camera_framing: str = "Wide"  # Wide, Medium, Close-up, Punch-in
-    broll_query: Optional[str] = None
+    ai_visual_prompt: Optional[str] = None
     music_cue: Optional[str] = None
     sfx_cue: Optional[str] = None
     locked: bool = False
@@ -71,7 +71,7 @@ class VideoScriptPlan(BaseModel):
     hook: str
     target_duration_sec: int
     scenes: List[ScriptScene]
-    estimated_cost_usd: float = 0.05
+    estimated_cost_usd: Optional[float] = None
 
 
 class QACheckResult(BaseModel):
@@ -95,19 +95,17 @@ class PackagingBundle(BaseModel):
     topic: str
     title_variants: List[Dict[str, Any]]
     thumbnail_concepts: List[ThumbnailConcept]
-    youtube_description: str
+    facebook_caption: str
     seo_tags: List[str]
     pinned_comment: str
 
 
-class OmnichannelPack(BaseModel):
+class FacebookDistributionPack(BaseModel):
     topic: str
-    youtube_chapters: List[str]
-    short_hooks: List[str]
-    x_thread: List[str]
-    linkedin_post: str
-    newsletter_summary: str
-    instagram_caption: str
+    facebook_reel_hooks: List[str]
+    facebook_caption: str
+    educational_image_captions: List[str]
+    pinned_comment: str
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +148,7 @@ Return JSON ONLY matching this schema:
     "title": "Compelling Title",
     "format": "Short / Explainer / Deep-Dive",
     "hook_angle": "Angle of hook",
-    "target_platform": "YouTube Shorts / TikTok / YouTube Long",
+    "target_platform": "Facebook Reels / Facebook video post",
     "pillar": "Educational / Controversy / Story"
   }}
 ]"""
@@ -163,7 +161,7 @@ Return JSON ONLY matching this schema:
                     "title": f"The Untold Truth About {niche}",
                     "format": "Short",
                     "hook_angle": "Curiosity gap",
-                    "target_platform": "YouTube Shorts",
+                    "target_platform": "Facebook Reels",
                     "pillar": "Educational",
                 }
             ]
@@ -373,7 +371,7 @@ Return JSON ONLY matching this schema:
       "narration": "What the narrator says",
       "visual_description": "Cinematic visual description for image generation",
       "camera_framing": "Close-up / Medium / Wide / Punch-in",
-      "broll_query": "stock search keywords",
+      "ai_visual_prompt": "Detailed original AI-generated African wildlife scene prompt; do not request stock footage",
       "music_cue": "ambient / upbeat / dramatic / suspense",
       "sfx_cue": "whoosh / braam / riser / pop / none",
       "locked": false
@@ -630,121 +628,139 @@ class LearningAgent(BaseModularAgent):
 
 
 # ---------------------------------------------------------------------------
-# 7. Packaging & Omnichannel Growth Agent (Thumbnail Lab + 1-to-10 Factory)
+# 7. Facebook Wildlife Packaging & Distribution Agent
 # ---------------------------------------------------------------------------
 class PackagingAgent(BaseModularAgent):
     def __init__(self):
-        super().__init__("PackagingAgent", "Viral Packaging & Omnichannel Growth")
+        super().__init__("PackagingAgent", "Facebook Wildlife Education Packaging")
 
     def create_packaging_bundle(
         self,
         topic: str,
         script_summary: str = "",
-        niche: str = "General",
-        platform: str = "YouTube",
+        niche: str = "African Wildlife",
+        platform: str = "Facebook",
     ) -> PackagingBundle:
-        self.log(f"Generating viral packaging & thumbnail lab concepts for '{topic}'...")
-        prompt = f"""You are an elite YouTube & Short-Form Packaging Strategist (MrBeast / Veritasium / Johnny Harris level).
+        self.log(f"Generating Facebook wildlife packaging for '{topic}'...")
+        prompt = f"""You are a Facebook wildlife-education packaging strategist.
 Topic: {topic}
 Niche: {niche}
-Platform: {platform}
+Platform: Facebook only
 Context/Script Summary: {script_summary or topic}
 
-Design:
-1. 4 high-CTR title variants (with predicted_ctr_score 1-100 and psychological angle).
-2. 3 distinct thumbnail concepts (visual_prompt for AI image gen, max 3-word overlay_text, emotion_trigger, predicted_ctr_score 1-100, why_it_clicks).
-3. SEO-optimized YouTube description, 8-12 SEO tags, and an engagement-driving pinned comment.
+Create:
+1. Exactly 3 Facebook title/caption hooks with distinct curiosity angles.
+2. Exactly 3 distinct visual concepts for original AI-generated African wildlife imagery. Each must be photorealistic, natural-looking, species-accurate, and clearly a reconstruction rather than evidence of an observed event.
+3. One useful Facebook caption with a clear AI-generated visual disclosure and a source-backed educational takeaway.
+4. 8-12 relevant topic tags and one thoughtful pinned-comment question.
 
 Return JSON ONLY matching this schema:
 {{
   "topic": "{topic}",
   "title_variants": [
-    {{"title": "Title here", "angle": "Curiosity Gap / Shock / Data", "predicted_ctr_score": 92}}
+    {{"title": "Hook title", "angle": "Curiosity Gap / Surprise / Biology", "predicted_ctr_score": 92}}
   ],
   "thumbnail_concepts": [
     {{
       "concept_name": "Concept A",
-      "visual_prompt": "Detailed cinematic thumbnail visual prompt with high contrast and clear focal subject",
-      "overlay_text": "2-3 WORDS MAX",
-      "emotion_trigger": "Curiosity / Awe / Shock",
+      "visual_prompt": "Ultra-realistic African wildlife scene with correct anatomy, habitat and natural behaviour",
+      "overlay_text": "2-4 WORDS",
+      "emotion_trigger": "Curiosity / Awe / Surprise",
       "predicted_ctr_score": 91,
-      "why_it_clicks": "Clear focal point + unresolved visual question"
+      "why_it_clicks": "Clear focal point and useful educational curiosity"
     }}
   ],
-  "youtube_description": "Compelling 2-3 sentence description with keywords",
-  "seo_tags": ["tag1", "tag2", "tag3"],
-  "pinned_comment": "Question to spark comments"
+  "facebook_caption": "Educational Facebook caption with explicit AI-generated reconstruction disclosure",
+  "seo_tags": ["wildlife", "animal biology", "African wildlife"],
+  "pinned_comment": "Question that invites thoughtful discussion"
 }}"""
         try:
-            data = gateway.generate_json(prompt, system_prompt="You are a world-class viral packaging & CTR strategist.", task="packaging")
+            data = gateway.generate_json(
+                prompt,
+                system_prompt="You create accurate, original Facebook wildlife education packaging. Never mention other platforms.",
+                task="packaging",
+            )
             return PackagingBundle(**data)
         except Exception as e:
-            self.log(f"Packaging fallback: {e}")
+            self.log(f"Facebook packaging fallback: {e}")
             return PackagingBundle(
                 topic=topic,
                 title_variants=[
-                    {"title": f"Why Nobody Talks About {topic}", "angle": "Curiosity Gap", "predicted_ctr_score": 88},
-                    {"title": f"The Hidden Truth Behind {topic}", "angle": "Reveal", "predicted_ctr_score": 85},
-                    {"title": f"{topic}: Everything Just Changed", "angle": "Urgency", "predicted_ctr_score": 84},
+                    {"title": f"What Makes {topic} So Remarkable?", "angle": "Curiosity Gap", "predicted_ctr_score": 88},
+                    {"title": f"The Survival Science Behind {topic}", "angle": "Biology", "predicted_ctr_score": 85},
+                    {"title": f"The Truth About {topic}", "angle": "Evidence", "predicted_ctr_score": 84},
                 ],
                 thumbnail_concepts=[
                     ThumbnailConcept(
-                        concept_name="High-Contrast Reveal",
-                        visual_prompt=f"Ultra-sharp cinematic close-up illustrating {topic}, dramatic rim lighting, deep dark background, glowing cyan focal accent",
-                        overlay_text="IT CHANGED",
+                        concept_name="Natural Behaviour",
+                        visual_prompt=f"Ultra-realistic, anatomically accurate African wildlife reconstruction showing {topic} in its natural habitat; natural light, documentary framing, no text or logos",
+                        overlay_text="WILD SCIENCE",
                         emotion_trigger="Curiosity",
                         predicted_ctr_score=89,
-                        why_it_clicks="Strong contrast and minimal mobile-readable text",
+                        why_it_clicks="Clear animal subject and a factual question",
                     )
                 ],
-                youtube_description=f"Deep dive into {topic}. Watch until the end for the biggest takeaway.",
-                seo_tags=[topic.lower(), niche.lower(), "explainer", "documentary", "ai"],
-                pinned_comment=f"What surprised you most about {topic}? Drop your take below!",
+                facebook_caption=(
+                    f"AI-generated visual reconstruction; the narration and educational context describe "
+                    f"verified animal biology about {topic}. Explore the evidence and behaviour behind the scene."
+                ),
+                seo_tags=[topic.lower(), niche.lower(), "animal biology", "wildlife education"],
+                pinned_comment=f"What would you like to learn next about {topic}?",
             )
 
-    def repurpose_omnichannel(
+    def create_facebook_distribution_pack(
         self,
         topic: str,
         script_text: str,
-        brand_voice: str = "Sharp, insightful, zero fluff",
-    ) -> OmnichannelPack:
-        self.log(f"Repurposing '{topic}' into 1-to-10 omnichannel content pack...")
-        prompt = f"""You are an elite Omnichannel Content Director.
-Transform this single video script into a complete multi-platform distribution pack.
+        brand_voice: str = "Clear, curious, evidence-led wildlife storytelling",
+    ) -> FacebookDistributionPack:
+        self.log(f"Creating Facebook-only distribution pack for '{topic}'...")
+        prompt = f"""You are a Facebook-only African wildlife education editor.
+Create a compact Facebook distribution package from this source script.
+Do not create or mention content for any other platform.
 Topic: {topic}
 Brand Voice: {brand_voice}
 Source Script:
 {script_text[:6000]}
 
-Return JSON ONLY matching this schema:
+Return JSON ONLY:
 {{
   "topic": "{topic}",
-  "youtube_chapters": ["00:00 Hook", "00:15 Core Discovery", "00:45 Key Takeaway"],
-  "short_hooks": ["3-second vertical hook 1", "3-second vertical hook 2", "3-second vertical hook 3"],
-  "x_thread": ["1/ Punchy opener tweet...", "2/ Supporting stat/story...", "3/ Contrarian insight...", "4/ Takeaway + CTA"],
-  "linkedin_post": "High-authority LinkedIn post with short punchy paragraphs and a closing question",
-  "newsletter_summary": "2-paragraph newsletter digest with 3 bullet takeaways",
-  "instagram_caption": "Engaging IG/TikTok caption with 5 relevant hashtags"
+  "facebook_reel_hooks": [
+    "Reel hook 1",
+    "Reel hook 2",
+    "Reel hook 3"
+  ],
+  "facebook_caption": "A source-backed Facebook caption with explicit AI-generated visual reconstruction disclosure",
+  "educational_image_captions": [
+    "Educational caption for image post one",
+    "Educational caption for image post two"
+  ],
+  "pinned_comment": "A thoughtful question that encourages discussion"
 }}"""
         try:
-            data = gateway.generate_json(prompt, system_prompt="You are a master cross-platform content strategist.", task="repurpose")
-            return OmnichannelPack(**data)
+            data = gateway.generate_json(
+                prompt,
+                system_prompt="You create factual Facebook wildlife education content only.",
+                task="repurpose",
+            )
+            return FacebookDistributionPack(**data)
         except Exception as e:
-            self.log(f"Omnichannel repurpose fallback: {e}")
-            return OmnichannelPack(
+            self.log(f"Facebook distribution fallback: {e}")
+            return FacebookDistributionPack(
                 topic=topic,
-                youtube_chapters=["00:00 The Hook", "00:15 The Breakdown", "00:45 The Takeaway"],
-                short_hooks=[
-                    f"Stop scrolling — {topic} just changed everything.",
-                    f"Most people get {topic} completely wrong.",
-                    f"Here is the 30-second truth about {topic}.",
+                facebook_reel_hooks=[
+                    f"The survival science behind {topic}.",
+                    f"What most people miss about {topic}.",
+                    f"One remarkable fact about {topic}.",
                 ],
-                x_thread=[
-                    f"1/ Everything you need to know about {topic} (in 60 seconds):",
-                    "2/ Most people miss the underlying shift happening right now.",
-                    f"3/ The bottom line: adapt early to {topic} or get left behind.",
+                facebook_caption=(
+                    f"AI-generated visual reconstruction. This post explains verified biology and behaviour "
+                    f"related to {topic}; the generated scene is not evidence of a specific observed event."
+                ),
+                educational_image_captions=[
+                    f"Learn one source-backed biological fact about {topic}.",
+                    f"Explore how {topic} survives in its natural ecosystem.",
                 ],
-                linkedin_post=f"We just broke down {topic}.\n\nThe biggest takeaway: execution speed and signal quality matter more than ever.\n\nWhat's your view?",
-                newsletter_summary=f"This week we examined {topic} and why it matters now.",
-                instagram_caption=f"The real story behind {topic}. Save this for later! #content #ai #creator",
+                pinned_comment=f"What question do you have about {topic}?",
             )
