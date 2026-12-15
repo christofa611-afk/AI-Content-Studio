@@ -1,6 +1,6 @@
 # Provider and storage evaluation
 
-**Checked:** 14 December 2026  
+**Checked:** 15 December 2026  
 **Purpose:** Identify a hosted, no-local-install, zero-budget route without relaxing the production brief.
 
 ## AI generation — Agnes AI
@@ -67,6 +67,13 @@ Official references:
 
 ## Current architecture conclusion
 
-A promising no-local-install execution component now exists: public-repository GitHub Actions. Agnes AI has a hosted free/default video API, but its sustainable free output quota remains undocumented. Buffer's API is viable and the repository client is implemented with approval gates. Google Drive final-master archiving remains the hard blocker under the current Make Free limits and no-Google-Cloud rule.
+A promising no-local-install execution component now exists: public-repository GitHub Actions. Agnes AI has a hosted free/default video API, but its sustainable free output quota remains undocumented. Buffer's API is viable and the repository client is implemented with approval gates. The user has deployed a restricted Google Apps Script Drive bridge under the approved default Apps Script project. Its live health check and real archive upload remain unverified, so Drive archiving is not yet accepted for production. No sustainable free video-generation quota has been verified; this remains a primary production blocker.
 
 Do not activate scheduled generation or publishing until the Agnes free quota has been confirmed for the user's account and a full-size Drive archive route is independently proven. No account credentials should be placed in source code.
+
+
+## Update — 15 December 2026
+
+The user completed the Apps Script web-app deployment, including the approved default Apps Script project, designated archive folder, Script Properties, and Google authorization. A manual, read-only health-check job is now included in the existing GitHub Actions workflow on the PR branch. The job requires repository secrets `GOOGLE_DRIVE_BRIDGE_URL` and `GOOGLE_DRIVE_BRIDGE_TOKEN`; it checks authenticated health and Drive storage reserve only. It does not upload or mutate files. The job has not yet completed a live run.
+
+The official Agnes AI reference still lists Free/default video access at one executable request per minute, but does not publish a sustained free video-seconds allowance. The 500-seconds/day video quota is explicitly a paid Token Plan allowance. Therefore, do not equate the free request rate with guaranteed free production capacity. The reviewed alternatives have not yet been verified against official terms for the required ongoing commercial workload; no replacement provider is approved.
