@@ -87,7 +87,11 @@ jobs:
               upload_request = urllib.request.Request(
                   upload_url,
                   data=payload,
-                  headers={"Content-Type": "text/plain", "Content-Length": str(len(payload))},
+                  headers={
+                      "Content-Type": "text/plain",
+                      "Content-Length": str(len(payload)),
+                      "Content-Range": f"bytes 0-{len(payload) - 1}/{len(payload)}",
+                  },
                   method="PUT",
               )
               with urllib.request.urlopen(upload_request, timeout=60) as response:
