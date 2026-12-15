@@ -35,6 +35,9 @@ function doPost(e) {
     if (request.action === "verify_upload") {
       return jsonResponse(verifyUpload(request, PropertiesService.getScriptProperties()));
     }
+    if (request.action === "abort_upload") {
+      return jsonResponse(abortUpload(request, PropertiesService.getScriptProperties()));
+    }
     return jsonResponse({ok:false,error:"Unsupported action."});
   } catch (error) {
     return jsonResponse({ok:false,error:safeErrorMessage(error)});
@@ -148,16 +151,36 @@ function verifyUpload(request, properties) {
       file.appProperties.uploadId !== uploadId || file.appProperties.sha256 !== expectedSha) {
     throw new Error("Drive file verification failed. The archive is not accepted.");
   }
+  const contentBytes = DriveApp.getFileById(fileId).getBlob().getBytes();
+  const actualSha = sha256Hex(contentBytes);
+  if (contentBytes.length !== expectedSize || actualSha !== expectedSha) {
+    throw new Error("Drive read-back content or SHA-256 verification failed. The archive is not accepted.");
+  }
   properties.deleteProperty(K.activeId);
   properties.deleteProperty(K.activeSize);
   properties.deleteProperty(K.activeStarted);
   return {
-    ok:true, verified:true, fileId:file.id, name:file.name, mimeType:file.mimeType,
-    size:Number(file.size), md5Checksum:file.md5Checksum || null, sha256:expectedSha,
+    ok:true, verified:true, contentVerified:true, fileId:file.id, name:file.name, mimeType:file.mimeType,
+    size:Number(file.size), md5Checksum:file.md5Checksum || null, sha256:actualSha,
     parentFolderId:folderId, archivedAt:new Date().toISOString()
   };
 }
 
+function abortUpload(request, properties) {
+  const uploadId = String(request.uploadId || "");
+  if (!uploadId || uploadId !== properties.getProperty(K.activeId)) {
+    return {ok:true,aborted:false,reason:"No matching active reservation; no file was deleted."};
+  }
+  properties.deleteProperty(K.activeId);
+  properties.deleteProperty(K.activeSize);
+  properties.deleteProperty(K.activeStarted);
+  return {ok:true,aborted:true,uploadId:uploadId,note:"Reservation cleared only. No Drive file was deleted."};
+}
+function sha256Hex(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+    .map(function(value){return (value < 0 ? value + 256 : value).toString(16).padStart(2,"0");})
+    .join("");
+}
 function clearExpiredReservation(properties) {
   const started = Number(properties.getProperty(K.activeStarted) || 0);
   if (started && Date.now() - started > SESSION_LIFETIME_MS + 60*60*1000) {
