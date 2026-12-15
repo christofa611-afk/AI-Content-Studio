@@ -29,7 +29,8 @@ def required_token():
     return token
 
 def is_auth_enabled():
-    disabled = os.getenv("STUDIO_AUTH_DISABLED", "true").lower() in ("true", "1", "yes")
+    # Authentication is secure by default; explicitly opt out only for isolated local development.
+    disabled = os.getenv("STUDIO_AUTH_DISABLED", "false").lower() in ("true", "1", "yes")
     return not disabled
 
 def authenticated(connection):

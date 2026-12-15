@@ -13,6 +13,7 @@ from server.core.queue import (
     current_job_id, _JOBS, manager, submit_to_queue, list_jobs
 )
 from server.core.model_gateway import gateway
+from server.core.security import authenticated
 from config import load_config, save_config
 import pipeline
 from agents import TrendAgent, WriterAgent, DirectorAgent, AgentOrchestrator
@@ -109,6 +110,21 @@ def start_quick_generation(req: GenerationRequest):
 
 @router.websocket("/ws/{job_id}")
 async def websocket_endpoint(websocket: WebSocket, job_id: str):
+    if not authenticated(websocket):
+        await websocket.close(code=4401)
+        return
+    origin = websocket.headers.get("origin")
+    if origin:
+        configured = os.getenv("CORS_ORIGINS", "")
+        allowed = [item.strip().rstrip("/") for item in configured.split(",") if item.strip()]
+        if not configured:
+            allowed = [
+                "http://localhost:3000", "http://127.0.0.1:3000",
+                "http://localhost:8008", "http://127.0.0.1:8008"
+            ]
+        if origin.rstrip("/") not in allowed:
+            await websocket.close(code=4403)
+            return
     await manager.connect(websocket, job_id)
     try:
         while True:
