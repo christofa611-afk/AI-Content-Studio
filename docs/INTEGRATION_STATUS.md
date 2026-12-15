@@ -1,6 +1,6 @@
 # Integration verification status
 
-**Last checked:** 14 December 2026.  
+**Last checked:** 15 December 2026.  
 **Branch:** `fix/security-ci-wildlife-preflight`.
 
 ## 1. Code reconciliation
@@ -24,7 +24,7 @@ Public GitHub Actions standard runners are free and unlimited for public reposit
 
 ## 3. Google Drive automation
 
-**Status: BRIDGE SOURCE ADDED; USER-SIDE APPS SCRIPT SETUP AND LIVE VERIFICATION STILL REQUIRED.**
+**Status: USER DEPLOYED APPS SCRIPT WEB APP; LIVE CONNECTION CHECK STILL PENDING.**
 
 The user explicitly approved Google's automatically managed Apps Script default Cloud project for this Drive-only bridge, with no standard Cloud project, billing account, paid API, or paid hosting. No project is created manually by the assistant.
 
@@ -33,7 +33,7 @@ Added to the current PR branch:
 - `server/core/google_drive_archive.py`: cloud-runner client that transfers the media bytes directly to the Drive resumable-upload URL in chunks and requires a verified archive receipt.
 - `docs/GOOGLE_DRIVE_APPS_SCRIPT_SETUP.md`: one-time setup and verification instructions.
 
-The script source is not deployed. No archive folder ID, bridge secret, deployment URL, or Google authorization is available to this repository yet. No real upload, retrieval, or live verification has occurred. The user must create the Apps Script default project in their Google account, choose one dedicated folder, configure private Script Properties, and deploy the web app. Do not put the secret in chat or source control.
+The user created and deployed the Apps Script web app using Google's automatically managed default project, configured the designated archive folder and private Script Properties, and authorized the requested scopes. The deployment URL and secret are not visible to the repository and must remain private. A manual health-only GitHub Actions job has been added to `.github/workflows/ci.yml`; it checks authenticated bridge reachability and measurable Drive free space without uploading or changing files. The latest code CI run passed, but the health job was skipped on the pull-request event because it is manual-dispatch-only. A real authenticated health run is still pending. No upload, retrieval, or end-to-end archive verification has occurred. Do not put the secret in chat or source control.
 
 The script checks account storage capacity and refuses new uploads if it cannot verify capacity or if the file plus a 250 MiB reserve will not fit. This is a safeguard, not a guarantee that Drive can never fill: Gmail and Photos may use shared storage and Google can change free quotas. Apps Script quotas are finite and may change; errors must stop the workflow.
 
@@ -66,7 +66,7 @@ No genuine AI-generated wildlife video/image asset, narrated render, final docum
 
 ## 6. Safety and non-actions
 
-No credentials or secrets were written to the repository. No standard Cloud project or billing account was created or activated. The Apps Script source was added to the PR but no Apps Script project was created or deployed. No local software was installed. No Buffer posts were created or published. No files were deleted. No deployment or merge was performed. YouTube is disabled in the publishing router.
+No credentials or secrets were written to the repository. No standard Cloud project or billing account was created or activated. The user created and deployed the approved Apps Script default project. The Drive bridge's live health check and upload path remain unverified. No local software was installed. No Buffer posts were created or published. No files were deleted. No production deployment or merge was performed. YouTube is disabled in the publishing router.
 
 
 See `docs/PROVIDER_AND_STORAGE_EVALUATION.md` for the current provider, runner, Drive and Buffer evidence, including official reference links.
