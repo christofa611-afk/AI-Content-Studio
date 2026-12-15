@@ -36,6 +36,14 @@ task. The endpoint fails closed when settings are absent.
 Both routes require the application's existing authenticated API session. They are
 manual, request-triggered endpoints; they do not schedule or auto-publish posts.
 
+Media file paths must resolve inside the application's `outputs`, `assets`,
+`workspace`, `agent_workspace`, or `videofx_outputs` directories. Paths outside
+those directories and symlinks resolving outside them are rejected.
+
+If Meta accepts a post but rejects the affiliate comment, the API reports the post
+as published and the comment as not created. Do not blindly retry the publish
+request, because that could create a duplicate post.
+
 ## Pinning
 
 The integration intentionally reports `comment_pinned=false`. The public Meta
