@@ -118,7 +118,7 @@ class MetaPagesClient:
         if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
 
-        start = self.session.post(
+        start = self._post(
             f"{GRAPH_ROOT}/{self.page_id}/video_reels",
             data={"upload_phase": "start", "access_token": self.access_token},
             timeout=30,
@@ -133,7 +133,7 @@ class MetaPagesClient:
             raise MetaAPIError("Meta returned an unexpected upload host.")
 
         with path.open("rb") as stream:
-            uploaded = self.session.post(
+            uploaded = self._post(
                 upload_url,
                 data=stream,
                 headers={
@@ -146,7 +146,7 @@ class MetaPagesClient:
             )
         self._check(uploaded)
 
-        finished = self.session.post(
+        finished = self._post(
             f"{GRAPH_ROOT}/{self.page_id}/video_reels",
             data={
                 "upload_phase": "finish",
@@ -166,7 +166,7 @@ class MetaPagesClient:
         if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
         with path.open("rb") as stream:
-            response = self.session.post(
+            response = self._post(
                 f"{GRAPH_ROOT}/{self.page_id}/photos",
                 data={"caption": caption, "access_token": self.access_token},
                 files={"source": (path.name, stream)},
