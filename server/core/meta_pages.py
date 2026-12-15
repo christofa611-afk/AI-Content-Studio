@@ -89,17 +89,27 @@ class MetaPagesClient:
         self.access_token = _required_env("META_PAGE_ACCESS_TOKEN")
         self.session = session or requests.Session()
 
+    def _post(self, *args: Any, **kwargs: Any) -> requests.Response:
+        try:
+            return self.session.post(*args, **kwargs)
+        except requests.RequestException as exc:
+            # Never expose request URLs, headers, or credential-bearing request data.
+            raise MetaAPIError("Meta API request could not be completed.") from exc
+
     def _check(self, response: requests.Response) -> dict[str, Any]:
         try:
             data = response.json()
         except ValueError as exc:
             raise MetaAPIError("Meta returned a non-JSON response.") from exc
+        if not isinstance(data, dict):
+            raise MetaAPIError("Meta returned an invalid response.")
         if response.status_code >= 400 or "error" in data:
             error = data.get("error", {})
-            # Do not include tokens, request headers, or full URLs in errors.
+            message = str(error.get("message", "unknown error"))[:300]
+            if self.access_token:
+                message = message.replace(self.access_token, "[redacted]")
             raise MetaAPIError(
-                f"Meta API request failed ({response.status_code}): "
-                f"{str(error.get('message', 'unknown error'))[:300]}"
+                f"Meta API request failed ({response.status_code}): {message}"
             )
         return data
 
