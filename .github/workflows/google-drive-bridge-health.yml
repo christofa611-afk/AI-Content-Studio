@@ -1,0 +1,92 @@
+name: Google Drive archive bridge health check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-drive-archive-health-check
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Verify Drive bridge without uploading files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required private settings
+        env:
+          BRIDGE_URL: ${{ secrets.GOOGLE_DRIVE_BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.GOOGLE_DRIVE_BRIDGE_TOKEN }}
+        run: |
+          if [ -z "$BRIDGE_URL" ] || [ -z "$BRIDGE_TOKEN" ]; then
+            echo "::error::The two required repository secrets are not configured."
+            exit 1
+          fi
+      - name: Call authenticated health check
+        env:
+          BRIDGE_URL: ${{ secrets.GOOGLE_DRIVE_BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.GOOGLE_DRIVE_BRIDGE_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          url = os.environ["BRIDGE_URL"]
+          token = os.environ["BRIDGE_TOKEN"]
+          parsed = urllib.parse.urlparse(url)
+          if (
+              parsed.scheme != "https"
+              or parsed.hostname != "script.google.com"
+              or not parsed.path.startswith("/macros/s/")
+              or not parsed.path.endswith("/exec")
+              or parsed.username
+              or parsed.password
+          ):
+              print("FAIL: the bridge URL is not a valid HTTPS Apps Script web-app URL.")
+              sys.exit(1)
+          if len(token) < 32:
+              print("FAIL: the configured bridge token is too short.")
+              sys.exit(1)
+
+          body = json.dumps({"action": "health", "token": token}).encode("utf-8")
+          request = urllib.request.Request(
+              url,
+              data=body,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=35) as response:
+                  final_host = urllib.parse.urlparse(response.geturl()).hostname
+                  if final_host not in {"script.google.com", "script.googleusercontent.com"}:
+                      raise ValueError("Unexpected response host")
+                  result = json.loads(response.read().decode("utf-8"))
+          except Exception:
+              print("FAIL: the authenticated Drive health request did not complete.")
+              sys.exit(1)
+
+          if not isinstance(result, dict) or result.get("ok") is not True:
+              print("FAIL: the Drive bridge rejected the health request.")
+              sys.exit(1)
+          if result.get("status") != "READY":
+              print("FAIL: Drive storage is below the required safety reserve or unavailable.")
+              sys.exit(1)
+          for key in ("storageLimitBytes", "storageUsedBytes", "storageFreeBytes", "requiredReserveBytes"):
+              if not isinstance(result.get(key), (int, float)) or result[key] < 0:
+                  print("FAIL: Drive returned incomplete storage-capacity information.")
+                  sys.exit(1)
+          if result["storageFreeBytes"] <= result["requiredReserveBytes"]:
+              print("FAIL: Drive does not have more than the required free-space reserve.")
+              sys.exit(1)
+
+          print("PASS: authenticated Google Drive bridge health check succeeded.")
+          print("PASS: Drive capacity is measurable and above the configured safety reserve.")
+          print("No files were uploaded, changed, or deleted.")
+          PY
