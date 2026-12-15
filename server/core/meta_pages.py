@@ -124,7 +124,7 @@ class MetaPagesClient:
 
         start = self._post(
             f"{GRAPH_ROOT}/{self.page_id}/video_reels",
-            data={"upload_phase": "start", "access_token": self.access_token},
+            data={"upload_phase": "START", "access_token": self.access_token},
             timeout=30,
         )
         started = self._check(start)
@@ -163,7 +163,7 @@ class MetaPagesClient:
         finished = self._post(
             f"{GRAPH_ROOT}/{self.page_id}/video_reels",
             data={
-                "upload_phase": "finish",
+                "upload_phase": "FINISH",
                 "video_id": video_id,
                 "video_state": "PUBLISHED",
                 "description": caption,
