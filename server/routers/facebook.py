@@ -42,7 +42,7 @@ def _comment_result(client: MetaPagesClient, post_id: str, comment: str) -> dict
     try:
         comment_id = client.create_affiliate_comment(post_id, comment)
         return {"affiliate_comment_id": comment_id, "affiliate_comment_created": True}
-    except MetaAPIError:
+    except (MetaAPIError, ValueError):
         # The post already exists. Returning a partial-success response prevents a
         # blind retry from publishing a duplicate post.
         return {
