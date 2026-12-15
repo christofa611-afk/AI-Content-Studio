@@ -6,6 +6,7 @@ only through environment variables and are never returned by API responses.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -175,8 +176,8 @@ class MetaPagesClient:
         return self._check(response)
 
     def create_affiliate_comment(self, post_id: str, comment: str) -> str:
-        if not post_id.isdigit():
-            raise ValueError("A valid numeric Facebook post ID is required.")
+        if not isinstance(post_id, str) or not re.fullmatch(r"\d+(?:_\d+)?", post_id):
+            raise ValueError("A valid Facebook post ID is required.")
         response = self._post(
             f"{GRAPH_ROOT}/{post_id}/comments",
             data={"message": comment, "access_token": self.access_token},
