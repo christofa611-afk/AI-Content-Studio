@@ -1,6 +1,6 @@
 import pytest
 
-from server.core.meta_pages import build_affiliate_comment
+from server.core.meta_pages import build_affiliate_comment, _media_file
 
 
 def test_affiliate_comment_contains_one_link_and_disclosure():
@@ -28,7 +28,10 @@ def test_publish_image_accepts_ai_disclosure_case_insensitively(monkeypatch, tmp
 
     monkeypatch.setenv("META_PAGE_ID", "123")
     monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
-    image = tmp_path / "wildlife.jpg"
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    image = media_dir / "wildlife.jpg"
     image.write_bytes(b"image-bytes")
 
     response = Mock()
@@ -45,3 +48,77 @@ def test_publish_image_accepts_ai_disclosure_case_insensitively(monkeypatch, tmp
 
     assert result["id"] == "123_456"
     session.post.assert_called_once()
+
+
+
+def test_media_file_rejects_paths_outside_application_media_dirs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "outputs").mkdir()
+    secret = tmp_path / "private.txt"
+    secret.write_text("not media", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="approved application media directory"):
+        _media_file(str(secret))
+
+
+def test_media_file_accepts_files_inside_application_media_dirs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    media = media_dir / "wildlife.mp4"
+    media.write_bytes(b"video")
+
+    assert _media_file(str(media)) == media.resolve()
+
+
+def test_media_file_rejects_missing_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "outputs").mkdir()
+
+    with pytest.raises(ValueError, match="does not exist"):
+        _media_file(str(tmp_path / "outputs" / "missing.mp4"))
+
+
+def test_invalid_affiliate_key_is_rejected_before_publish(monkeypatch):
+    from server.routers import facebook
+
+    class NeverPublishClient:
+        def publish_reel(self, *args, **kwargs):
+            raise AssertionError("Publishing must not run for invalid affiliate keys.")
+
+    monkeypatch.setattr(facebook, "_client", lambda: NeverPublishClient())
+    request = facebook.ReelRequest(
+        video_path="outputs/video.mp4",
+        caption="AI-generated educational wildlife footage.",
+        affiliate_key="not-allowlisted",
+        recommendation="Explore wildlife.",
+    )
+
+    with pytest.raises(ValueError, match="Unknown affiliate"):
+        facebook.publish_reel(request)
+
+
+def test_comment_failure_reports_partial_success_without_retry_signal(monkeypatch):
+    from server.routers import facebook
+    from server.core.meta_pages import MetaAPIError
+
+    class PartiallyFailingClient:
+        def publish_image(self, *args, **kwargs):
+            return {"id": "123_456"}
+
+        def create_affiliate_comment(self, *args, **kwargs):
+            raise MetaAPIError("temporary failure")
+
+    monkeypatch.setattr(facebook, "_client", lambda: PartiallyFailingClient())
+    request = facebook.ImageRequest(
+        image_path="outputs/wildlife.jpg",
+        caption="AI-generated wildlife illustration.",
+        affiliate_key="kruger",
+        recommendation="Explore the park.",
+    )
+
+    result = facebook.publish_image(request)
+    assert result["success"] is True
+    assert result["post_id"] == "123_456"
+    assert result["affiliate_comment_created"] is False
+    assert result["comment_pinned"] is False
