@@ -263,7 +263,7 @@ def test_publish_image_rejects_files_over_meta_size_limit(monkeypatch, tmp_path)
 
 
 def test_publish_reel_uses_documented_phases_and_ai_flag(monkeypatch, tmp_path):
-    from unittest.mock import Mock, call
+    from unittest.mock import Mock
 
     from server.core.meta_pages import MetaPagesClient
 
