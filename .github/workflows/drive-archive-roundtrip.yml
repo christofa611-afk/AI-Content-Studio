@@ -1,0 +1,130 @@
+name: One-time Drive archive round-trip test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drive-archive-roundtrip
+  cancel-in-progress: false
+
+jobs:
+  drive-archive-roundtrip:
+    name: Upload, retrieve, and verify a tiny test file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run one-time archive round-trip
+        env:
+          BRIDGE_URL: ${{ secrets.GOOGLE_DRIVE_BRIDGE_URL }}
+          BRIDGE_TOKEN: ${{ secrets.GOOGLE_DRIVE_BRIDGE_TOKEN }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import sys
+          import urllib.parse
+          import urllib.request
+
+          bridge_url = os.environ.get("BRIDGE_URL", "")
+          token = os.environ.get("BRIDGE_TOKEN", "")
+          if not bridge_url or not token:
+              raise SystemExit("FAIL: required private Drive bridge settings are missing.")
+
+          parsed = urllib.parse.urlparse(bridge_url)
+          if (parsed.scheme != "https" or parsed.hostname != "script.google.com"
+                  or not parsed.path.startswith("/macros/s/")
+                  or not parsed.path.endswith("/exec") or parsed.username or parsed.password):
+              raise SystemExit("FAIL: invalid Apps Script web-app URL.")
+          if len(token) < 32:
+              raise SystemExit("FAIL: bridge token is too short.")
+
+          def post_bridge(body):
+              request = urllib.request.Request(
+                  bridge_url,
+                  data=json.dumps({"token": token, **body}).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  host = urllib.parse.urlparse(response.geturl()).hostname
+                  if host not in {"script.google.com", "script.googleusercontent.com"}:
+                      raise RuntimeError("Unexpected Apps Script response host.")
+                  result = json.loads(response.read().decode("utf-8"))
+              if not isinstance(result, dict) or result.get("ok") is not True:
+                  raise RuntimeError("Drive bridge rejected the operation: " +
+                                     str(result.get("error", "invalid response"))[:200])
+              return result
+
+          # Fixed, harmless text payload: no personal data and only a few dozen bytes.
+          payload = b"NATURE FRONTIERS SA - Drive archive round-trip test. No deletion.\n"
+          digest = hashlib.sha256(payload).hexdigest()
+          upload_id = "drive-test-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+          filename = "NATURE_FRONTIERS_SA_DRIVE_TEST_" + os.environ["GITHUB_RUN_ID"] + ".txt"
+          reservation_started = False
+          try:
+              init = post_bridge({
+                  "action": "init_upload",
+                  "name": filename,
+                  "mimeType": "text/plain",
+                  "size": len(payload),
+                  "sha256": digest,
+                  "uploadId": upload_id,
+              })
+              reservation_started = True
+              upload_url = init.get("uploadUrl", "")
+              upload_parsed = urllib.parse.urlparse(upload_url)
+              if (upload_parsed.scheme != "https" or upload_parsed.hostname != "www.googleapis.com"
+                      or not upload_parsed.path.startswith("/upload/drive/v3/files")):
+                  raise RuntimeError("Drive returned an unexpected resumable upload URL.")
+
+              upload_request = urllib.request.Request(
+                  upload_url,
+                  data=payload,
+                  headers={"Content-Type": "text/plain", "Content-Length": str(len(payload))},
+                  method="PUT",
+              )
+              with urllib.request.urlopen(upload_request, timeout=60) as response:
+                  uploaded = json.loads(response.read().decode("utf-8"))
+              file_id = uploaded.get("id")
+              if not isinstance(file_id, str) or not file_id:
+                  raise RuntimeError("Drive upload completed without returning a file ID.")
+
+              verified = post_bridge({
+                  "action": "verify_upload",
+                  "uploadId": upload_id,
+                  "fileId": file_id,
+                  "sha256": digest,
+              })
+              if (verified.get("verified") is not True
+                      or verified.get("contentVerified") is not True
+                      or verified.get("sha256") != digest
+                      or verified.get("size") != len(payload)
+                      or verified.get("parentFolderId") is None):
+                  raise RuntimeError("Drive read-back verification did not confirm exact content, size, and archive location.")
+
+              reservation_started = False
+              print("PASS: tiny text file uploaded to the configured archive folder.")
+              print("PASS: Drive file was read back and its SHA-256 and byte size matched.")
+              print("PASS: archive metadata confirms the configured folder.")
+              print("The test file is intentionally left in Drive. No file was deleted.")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                  summary.write("## Drive archive round-trip: PASS\n")
+                  summary.write("- Tiny text file uploaded to the configured archive folder.\n")
+                  summary.write("- Retrieved content SHA-256 and byte size matched exactly.\n")
+                  summary.write("- Test file intentionally retained; no deletion performed.\n")
+          except Exception:
+              if reservation_started:
+                  try:
+                      post_bridge({"action": "abort_upload", "uploadId": upload_id})
+                      print("A matching upload reservation was safely cleared; no Drive file was deleted.")
+                  except Exception:
+                      print("WARNING: reservation cleanup could not be confirmed; no deletion was attempted.")
+              raise
+          PY
