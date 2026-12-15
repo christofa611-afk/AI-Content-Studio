@@ -133,10 +133,16 @@ function verifyUpload(request, properties) {
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) throw new Error("A valid Drive file ID is required.");
   if (!/^[a-f0-9]{64}$/.test(expectedSha)) throw new Error("A valid SHA-256 checksum is required.");
 
+  const folderId = requiredProperty(K.folder);
+  const folderFiles = DriveApp.getFolderById(folderId).getFiles();
+  let isInsideArchiveFolder = false;
+  while (folderFiles.hasNext()) {
+    if (folderFiles.next().getId() === fileId) { isInsideArchiveFolder = true; break; }
+  }
+  if (!isInsideArchiveFolder) throw new Error("The requested file is not inside the designated archive folder.");
   const file = Drive.Files.get(fileId, {
     fields:"id,name,mimeType,size,md5Checksum,parents,trashed,appProperties"
   });
-  const folderId = requiredProperty(K.folder);
   if (file.trashed === true || (file.parents || []).indexOf(folderId) < 0 ||
       String(file.size) !== String(expectedSize) || !file.appProperties ||
       file.appProperties.uploadId !== uploadId || file.appProperties.sha256 !== expectedSha) {

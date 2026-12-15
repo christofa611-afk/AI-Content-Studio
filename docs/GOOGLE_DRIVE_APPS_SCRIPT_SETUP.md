@@ -12,7 +12,7 @@
 - Verifies the final Drive file ID, parent folder, byte size, upload ID and SHA-256 metadata before returning an archive receipt.
 - Fails closed on missing configuration, unknown storage capacity, insufficient space, unsupported file type, invalid request, or Google quota/API errors.
 
-The script runs with the Google account owner's Drive authority. Its OAuth scope is broad (Drive access), but the code only uses the configured archive folder. Treat the Apps Script project and deployment secret as sensitive.
+The script runs with the Google account owner's Drive authority. Its OAuth scope is broad (Drive access), but file operations are restricted in code to the configured archive folder; the health check reads only account-wide storage totals. Treat the Apps Script project and deployment secret as sensitive. The Drive REST API is used on Google's Standard Tier, which is enabled at no cost with published quotas and does not require a billing account. Do not opt into the Scaled Tier or attach billing; requests that exceed Standard Tier limits must be allowed to fail/throttle rather than upgrade.
 
 ## One-time setup required in your Google account
 
