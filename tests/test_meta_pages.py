@@ -166,3 +166,39 @@ def test_meta_error_response_redacts_access_token(monkeypatch):
 
     assert "secret-token" not in str(exc.value)
     assert "[redacted]" in str(exc.value)
+
+
+
+def test_affiliate_comment_accepts_composite_page_post_id(monkeypatch):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {"id": "987654"}
+    session = Mock()
+    session.post.return_value = response
+
+    client = MetaPagesClient(session=session)
+    comment_id = client.create_affiliate_comment("123_456", "Affiliate disclosure.")
+
+    assert comment_id == "987654"
+    session.post.assert_called_once()
+
+
+def test_affiliate_comment_rejects_malformed_post_id(monkeypatch):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    session = Mock()
+    client = MetaPagesClient(session=session)
+
+    with pytest.raises(ValueError, match="Facebook post ID"):
+        client.create_affiliate_comment("123/../../private", "Affiliate disclosure.")
+    session.post.assert_not_called()
