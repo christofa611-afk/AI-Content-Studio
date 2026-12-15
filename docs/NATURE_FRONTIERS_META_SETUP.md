@@ -18,8 +18,10 @@ and explicitly invokes the API.
 Set these on the already-running server's secret configuration, never in source code:
 
 - `META_PAGE_ID`: the numeric Nature Frontiers SA Page ID.
-- `META_PAGE_ACCESS_TOKEN`: a Page access token with the required approved Page tasks
-  and `pages_manage_posts`, `pages_manage_engagement` access.
+- `META_PAGE_ACCESS_TOKEN`: a Page access token for a person with the Page's
+  `CREATE_CONTENT` task and the `pages_manage_posts`, `pages_read_engagement`,
+  and `pages_show_list` permissions. Affiliate comment creation also requires the
+  `MODERATE` Page task and `pages_manage_engagement` permission.
 - Optional `META_GRAPH_VERSION`: defaults to `v27.0`.
 
 The token must be issued by an authorized app and a person with the relevant Page
