@@ -216,3 +216,46 @@ def test_meta_client_rejects_non_numeric_page_id(monkeypatch):
 
     with pytest.raises(MetaConfigurationError, match="META_PAGE_ID must be numeric"):
         MetaPagesClient(session=Mock())
+
+
+
+def test_publish_image_rejects_unsupported_format_before_network_call(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    image = media_dir / "wildlife.webp"
+    image.write_bytes(b"image-bytes")
+    session = Mock()
+    client = MetaPagesClient(session=session)
+
+    with pytest.raises(ValueError, match="Image must be"):
+        client.publish_image(str(image), "AI-generated wildlife illustration.")
+
+    session.post.assert_not_called()
+
+
+def test_publish_image_rejects_files_over_meta_size_limit(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient
+
+    monkeypatch.setenv("META_PAGE_ID", "123")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+    monkeypatch.chdir(tmp_path)
+    media_dir = tmp_path / "outputs"
+    media_dir.mkdir()
+    image = media_dir / "large.jpg"
+    image.write_bytes(b"x" * (10 * 1024 * 1024 + 1))
+    session = Mock()
+    client = MetaPagesClient(session=session)
+
+    with pytest.raises(ValueError, match="10 MB"):
+        client.publish_image(str(image), "AI-generated wildlife illustration.")
+
+    session.post.assert_not_called()
