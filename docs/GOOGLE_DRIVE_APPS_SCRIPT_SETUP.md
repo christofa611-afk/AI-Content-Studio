@@ -1,6 +1,6 @@
 # Google Drive archive bridge — Apps Script setup
 
-**Status: source prepared; not deployed or connected.** This bridge uses Google's automatically managed Apps Script default Cloud project. It does not create a separate Cloud project, enable billing, use paid hosting, or invoke a paid API. Google Drive storage and Apps Script free quotas are finite and can change.
+**Status: source prepared; user has deployed the Apps Script web app. Live connection and archive verification are still pending.** This bridge uses Google's automatically managed Apps Script default Cloud project. It does not create a separate Cloud project, enable billing, use paid hosting, or invoke a paid API. Google Drive storage and Apps Script free quotas are finite and can change.
 
 ## What the bridge does
 
@@ -32,7 +32,7 @@ Google has not granted ChatGPT permission to create or deploy Apps Script projec
    - Who has access: **Anyone**.
    - Deploy and approve the Google Drive and external-request permissions.
    - Anyone can reach the URL, but every operation requires the private secret. Never publish the URL and secret together.
-9. Keep the deployment URL and secret private. Add them as repository Actions secrets named GOOGLE_DRIVE_BRIDGE_URL and GOOGLE_DRIVE_BRIDGE_TOKEN only after the cloud upload client is wired into the production workflow.
+9. Keep the deployment URL and secret private. The repository now includes a manual, health-only GitHub Actions workflow. Add the deployment URL as repository secret `GOOGLE_DRIVE_BRIDGE_URL` and the same private secret as `GOOGLE_DRIVE_BRIDGE_TOKEN`. Do not paste either value into chat or source control. The health workflow does not upload, change, or delete files.
 
 Do not paste the secret into this repository or into ChatGPT. The deployment URL is not itself a credential, but should still be treated as private operational configuration.
 
@@ -48,7 +48,7 @@ A successful Apps Script deployment is not sufficient. The integration must pass
 - Insufficient Drive space, API errors, quota exhaustion and expired sessions fail closed.
 - A retrieval check can read the archived file and compare its content hash.
 
-No real upload, deployment, retrieval, deletion, Facebook publication or Buffer scheduling has been performed by preparing this source.
+The user has deployed the Apps Script web app, but the live health check has not yet passed. No real upload, retrieval, deletion, Facebook publication or Buffer scheduling has been performed.
 
 ## Retention and storage policy
 
