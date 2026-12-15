@@ -27,6 +27,8 @@ jobs:
           import hashlib
           import json
           import os
+          import re
+          import sys
           import urllib.parse
           import urllib.request
 
@@ -60,7 +62,8 @@ jobs:
                                      str(result.get("error", "invalid response"))[:200])
               return result
 
-          payload = b"NATURE FRONTIERS SA - Drive archive round-trip test. No deletion.\\n"
+          # Fixed, harmless text payload: no personal data and only a few dozen bytes.
+          payload = b"NATURE FRONTIERS SA - Drive archive round-trip test. No deletion.\n"
           digest = hashlib.sha256(payload).hexdigest()
           upload_id = "drive-test-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
           filename = "NATURE_FRONTIERS_SA_DRIVE_TEST_" + os.environ["GITHUB_RUN_ID"] + ".txt"
@@ -116,10 +119,10 @@ jobs:
               print("PASS: archive metadata confirms the configured folder.")
               print("The test file is intentionally left in Drive. No file was deleted.")
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                  summary.write("## Drive archive round-trip: PASS\\n")
-                  summary.write("- Tiny text file uploaded to the configured archive folder.\\n")
-                  summary.write("- Retrieved content SHA-256 and byte size matched exactly.\\n")
-                  summary.write("- Test file intentionally retained; no deletion performed.\\n")
+                  summary.write("## Drive archive round-trip: PASS\n")
+                  summary.write("- Tiny text file uploaded to the configured archive folder.\n")
+                  summary.write("- Retrieved content SHA-256 and byte size matched exactly.\n")
+                  summary.write("- Test file intentionally retained; no deletion performed.\n")
           except Exception:
               if reservation_started:
                   try:
