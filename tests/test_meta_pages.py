@@ -187,6 +187,7 @@ def test_affiliate_comment_accepts_composite_page_post_id(monkeypatch):
 
     assert comment_id == "987654"
     session.post.assert_called_once()
+    assert session.post.call_args.kwargs["allow_redirects"] is False
 
 
 def test_affiliate_comment_rejects_malformed_post_id(monkeypatch):
@@ -202,3 +203,16 @@ def test_affiliate_comment_rejects_malformed_post_id(monkeypatch):
     with pytest.raises(ValueError, match="Facebook post ID"):
         client.create_affiliate_comment("123/../../private", "Affiliate disclosure.")
     session.post.assert_not_called()
+
+
+
+def test_meta_client_rejects_non_numeric_page_id(monkeypatch):
+    from unittest.mock import Mock
+
+    from server.core.meta_pages import MetaPagesClient, MetaConfigurationError
+
+    monkeypatch.setenv("META_PAGE_ID", "123/other")
+    monkeypatch.setenv("META_PAGE_ACCESS_TOKEN", "test-token")
+
+    with pytest.raises(MetaConfigurationError, match="META_PAGE_ID must be numeric"):
+        MetaPagesClient(session=Mock())
