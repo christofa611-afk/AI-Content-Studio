@@ -122,7 +122,8 @@ jobs:
               sys.exit(1)
 
           if not isinstance(result, dict) or result.get("ok") is not True:
-              print("FAIL: the Drive bridge rejected the health request.")
+              reason = result.get("error", "Invalid bridge response.") if isinstance(result, dict) else "Invalid bridge response."
+              print("FAIL: the Drive bridge rejected the health request. Reason: " + str(reason)[:240])
               sys.exit(1)
           if result.get("status") != "READY":
               print("FAIL: Drive storage is below the required safety reserve or unavailable.")
