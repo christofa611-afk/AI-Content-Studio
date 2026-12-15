@@ -31,6 +31,28 @@ def _required_env(name: str) -> str:
         raise MetaConfigurationError(f"Missing required setting: {name}")
     return value
 
+def _media_file(path_value: str) -> Path:
+    """Resolve a media file and confine it to the application's media directories."""
+    if not isinstance(path_value, str) or not path_value.strip():
+        raise ValueError("A media file path is required.")
+    candidate = Path(path_value).expanduser()
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    try:
+        path = candidate.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("Media file does not exist or cannot be accessed.") from exc
+
+    allowed_roots = [
+        (Path.cwd() / name).resolve()
+        for name in ("outputs", "assets", "workspace", "agent_workspace", "videofx_outputs")
+    ]
+    if not any(path.is_relative_to(root) for root in allowed_roots):
+        raise ValueError("Media files must be inside an approved application media directory.")
+    if not path.is_file() or path.stat().st_size == 0:
+        raise ValueError("Media file is missing or empty.")
+    return path
+
 
 def _affiliate_links() -> dict[str, str]:
     # Allowlisted campaign URLs; do not accept arbitrary destinations from clients.
@@ -82,9 +104,7 @@ class MetaPagesClient:
         return data
 
     def publish_reel(self, video_path: str, caption: str, ai_generated: bool = True) -> dict[str, Any]:
-        path = Path(video_path).expanduser().resolve(strict=True)
-        if not path.is_file() or path.stat().st_size == 0:
-            raise ValueError("Video file is missing or empty.")
+        path = _media_file(video_path)
         if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
 
@@ -132,9 +152,7 @@ class MetaPagesClient:
         return {"video_id": video_id, "post_id": result.get("post_id"), "success": result.get("success") is True}
 
     def publish_image(self, image_path: str, caption: str) -> dict[str, Any]:
-        path = Path(image_path).expanduser().resolve(strict=True)
-        if not path.is_file() or path.stat().st_size == 0:
-            raise ValueError("Image file is missing or empty.")
+        path = _media_file(image_path)
         if not caption.strip() or "ai-generated" not in caption.lower():
             raise ValueError("Caption must contain an explicit AI-generated disclosure.")
         with path.open("rb") as stream:
